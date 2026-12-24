@@ -84,8 +84,8 @@ impl Fspec {
         // Set the item bit
         self.bytes[byte] |= 1 << (7 - bit);
         // Set FX bits on all preceding bytes (FX=1 means more bytes follow)
-        for i in 0..byte {
-            self.bytes[i] |= 0x01; // Set FX bit (LSB)
+        for b in &mut self.bytes[..byte] {
+            *b |= 0x01; // Set FX bit (LSB)
         }
     }
 }
