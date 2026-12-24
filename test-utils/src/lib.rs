@@ -9,7 +9,7 @@ use std::path::PathBuf;
 /// Returns the path to the workspace-level testdata directory.
 ///
 /// This resolves the path relative to the workspace root, not the individual crate.
-pub fn testdata_dir() -> PathBuf {
+fn testdata_dir() -> PathBuf {
     // CARGO_MANIFEST_DIR points to the crate using this library,
     // so we need to find the workspace root by looking for testdata/
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -37,7 +37,7 @@ pub fn testdata_dir() -> PathBuf {
 ///
 /// * `category` - "valid" or "invalid"
 /// * `filename` - Name of the XML file (e.g., "simple_fixed.xml")
-pub fn fixture_path(category: &str, filename: &str) -> PathBuf {
+fn fixture_path(category: &str, filename: &str) -> PathBuf {
     testdata_dir().join(category).join(filename)
 }
 
@@ -57,14 +57,6 @@ pub fn load_fixture(category: &str, filename: &str) -> String {
         .unwrap_or_else(|e| panic!("Failed to read fixture {}: {}", path.display(), e))
 }
 
-/// Normalizes whitespace in code for comparison.
-///
-/// This is useful for comparing generated code where formatting may differ
-/// (e.g., quote! macro output vs manually formatted code).
-pub fn normalize_whitespace(code: &str) -> String {
-    code.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
 /// Asserts that generated code contains all expected fragments.
 ///
 /// # Arguments
@@ -81,7 +73,7 @@ pub fn assert_code_contains(generated: &str, expected_fragments: &[&str]) {
             generated.contains(fragment),
             "Generated code missing fragment: '{}'\n\nGenerated code (first 1000 chars):\n{}",
             fragment,
-            &generated.chars().take(1000).collect::<String>()
+            generated.chars().take(1000).collect::<String>()
         );
     }
 }
@@ -105,101 +97,53 @@ pub fn assert_code_not_contains(generated: &str, forbidden_fragments: &[&str]) {
     }
 }
 
-/// Asserts that two code strings are equal after normalizing whitespace.
+/// A temporary test file, removed when dropped.
 ///
-/// This handles differences from quote! formatting vs stored expected output.
-///
-/// # Arguments
-///
-/// * `generated` - The generated code
-/// * `expected` - The expected code
-/// * `fixture_name` - Name of the fixture (for error messages)
-///
-/// # Panics
-///
-/// Panics with a diff-like message if the codes don't match.
-pub fn assert_normalized_eq(generated: &str, expected: &str, fixture_name: &str) {
-    let gen_normalized = normalize_whitespace(generated);
-    let exp_normalized = normalize_whitespace(expected);
+/// Each file owns its own cleanup: tests run as parallel threads of one
+/// process, so removing files by process id would delete files other tests
+/// are still using.
+pub struct TempFile(PathBuf);
 
-    assert_eq!(
-        gen_normalized,
-        exp_normalized,
-        "Generated code for '{}' doesn't match expected output.\n\
-         --- Generated (first 500 chars) ---\n{}\n\
-         --- Expected (first 500 chars) ---\n{}",
-        fixture_name,
-        &generated.chars().take(500).collect::<String>(),
-        &expected.chars().take(500).collect::<String>()
-    );
+impl std::ops::Deref for TempFile {
+    type Target = std::path::Path;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
 }
 
-/// Creates a temporary test file and returns its path.
-///
-/// Files are created in the workspace's `target/test_temp/` directory.
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        fs::remove_file(&self.0).ok();
+    }
+}
+
+/// Creates a temporary test file in the system temp directory, removed when
+/// the returned [`TempFile`] is dropped.
 ///
 /// # Arguments
 ///
 /// * `content` - Content to write to the file
 /// * `extension` - File extension (e.g., "xml", "rs")
-pub fn create_temp_file(content: &str, extension: &str) -> PathBuf {
+pub fn create_temp_file(content: &str, extension: &str) -> TempFile {
     use std::io::Write;
     use std::sync::atomic::{AtomicU64, Ordering};
-    use std::time::{SystemTime, UNIX_EPOCH};
-    use std::hash::{Hash, Hasher};
-    use std::collections::hash_map::DefaultHasher;
 
     static COUNTER: AtomicU64 = AtomicU64::new(0);
-
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
     let counter = COUNTER.fetch_add(1, Ordering::SeqCst);
 
-    let thread_id = std::thread::current().id();
-    let mut hasher = DefaultHasher::new();
-    thread_id.hash(&mut hasher);
-    let thread_hash = hasher.finish();
-
-    let filename = format!(
-        "rasterix_test_{}_{}_{:x}_{}.{}",
-        std::process::id(),
-        counter,
-        thread_hash,
-        timestamp,
-        extension
-    );
+    let filename = format!("rasterix_test_{}_{}.{}", std::process::id(), counter, extension);
     let path = std::env::temp_dir().join(filename);
 
     let mut file = fs::File::create(&path).expect("Failed to create temp file");
     file.write_all(content.as_bytes()).expect("Failed to write temp file");
 
-    path
-}
-
-/// Cleans up temporary test files created by the current process.
-pub fn cleanup_temp_files() {
-    let prefix = format!("rasterix_test_{}_", std::process::id());
-    if let Ok(entries) = fs::read_dir(std::env::temp_dir()) {
-        for entry in entries.flatten() {
-            if entry.file_name().to_string_lossy().starts_with(&prefix) {
-                fs::remove_file(entry.path()).ok();
-            }
-        }
-    }
+    TempFile(path)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_normalize_whitespace() {
-        let input = "fn   foo()  {\n    bar();\n}";
-        let expected = "fn foo() { bar(); }";
-        assert_eq!(normalize_whitespace(input), expected);
-    }
 
     #[test]
     fn test_assert_code_contains_pass() {
@@ -218,6 +162,24 @@ mod tests {
     fn test_assert_code_not_contains_pass() {
         let code = "pub struct Foo { pub bar: u8 }";
         assert_code_not_contains(code, &["struct Baz", "private"]);
+    }
+
+    #[test]
+    fn dropping_a_temp_file_leaves_the_others() {
+        // Parallel tests share one process, so cleanup must be per file.
+        let kept = create_temp_file("kept", "xml");
+        drop(create_temp_file("dropped", "xml"));
+
+        assert_eq!(fs::read_to_string(&*kept).unwrap(), "kept");
+    }
+
+    #[test]
+    fn a_temp_file_is_removed_on_drop() {
+        let file = create_temp_file("gone", "xml");
+        let path = file.to_path_buf();
+        drop(file);
+
+        assert!(!path.exists());
     }
 
     #[test]

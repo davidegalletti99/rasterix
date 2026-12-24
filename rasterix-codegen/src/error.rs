@@ -3,9 +3,9 @@ use thiserror::Error;
 /// All errors that can occur during ASTERIX code generation.
 ///
 /// Returned by every function in the public pipeline:
-/// [`parse_category`](crate::parse::parser::parse_category),
+/// [`parse_category`](crate::parse::parse_category),
 /// [`to_ir`](crate::transform::transformer::to_ir),
-/// [`generate`](crate::generate::generate), and the [`Builder`](crate::builder::Builder) trait.
+/// [`generate`](crate::generate::generate), and [`build`](crate::builder::build).
 #[derive(Debug, Error)]
 pub enum CodegenError {
     // ── I/O ──────────────────────────────────────────────────────────────
@@ -17,17 +17,30 @@ pub enum CodegenError {
         source: std::io::Error,
     },
 
-    // ── XML parse ────────────────────────────────────────────────────────
-    /// The XML input could not be deserialized into the expected structure.
-    #[error("Failed to parse XML: {source}")]
+    // ── Frontend parse ───────────────────────────────────────────────────
+    /// The input could not be deserialized into the expected structure.
+    ///
+    /// `format` names the frontend that rejected it, so every definition format
+    /// shares one variant instead of leaking its own parser's error type into
+    /// the public API.
+    #[error("Failed to parse {format}: {source}")]
     Parse {
-        #[from]
-        source: quick_xml::DeError,
+        format: &'static str,
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+
+    /// A definition file's extension does not name a supported format.
+    #[error("Unsupported definition format '{extension}' for '{path}': expected one of {supported}")]
+    UnsupportedFormat {
+        path: String,
+        extension: String,
+        supported: String,
     },
 
     // ── Transform / validation ───────────────────────────────────────────
-    /// A `<field>` element has a `type` attribute that is neither `"string"` nor `"numeric"`.
-    #[error("Invalid field type '{field_type}' for field '{field_name}': expected 'string' or 'numeric'")]
+    /// A `<field>` element has a `type` attribute that names no known encoding.
+    #[error("Invalid field type '{field_type}' for field '{field_name}': expected 'numeric', 'signed', 'string', 'icao' or 'ascii'")]
     InvalidFieldType { field_name: String, field_type: String },
 
     /// The counter value in a `<repetitive>` item is not a valid integer.
@@ -37,6 +50,11 @@ pub enum CodegenError {
         #[source]
         source: std::num::ParseIntError,
     },
+
+    /// The counter width in a `<repetitive>` item is outside the range a single
+    /// `read_bits`/`write_bits` call can carry.
+    #[error("Invalid counter width {bits} in repetitive item: must be between 1 and 64 bits")]
+    CounterWidthOutOfRange { bits: usize },
 
     /// An `<enum>` variant's `value` attribute is not a valid integer.
     #[error("Invalid enum value '{value}' for variant '{variant}': {source}")]
@@ -71,6 +89,27 @@ pub enum CodegenError {
         index: usize,
         actual: usize,
     },
+
+    /// A compound child has no `id`, so its generated struct has no name.
+    #[error("Compound sub-item {index} of item '{item}' has no id")]
+    MissingSubItemId { item: String, index: usize },
+
+    /// A UAP entry names an item that is not defined.
+    #[error("UAP entry '{item}' names no defined item")]
+    UnknownUapItem { item: String },
+
+    /// The UAP lists the same item in more than one slot.
+    #[error("UAP lists item '{item}' more than once")]
+    DuplicateUapItem { item: String },
+
+    /// An item is defined but has no slot in the UAP, so it has no FRN.
+    #[error("Item '{item}' is not listed in the UAP")]
+    ItemNotInUap { item: String },
+
+    /// A definition uses a construct rasterix cannot generate code for yet.
+    /// `path` locates it, e.g. `I048/020/TYP`.
+    #[error("{path}: {feature} is not supported yet")]
+    Unsupported { path: String, feature: String },
 
     // ── Path ──────────────────────────────────────────────────────────────
     /// A file path contains non-UTF-8 bytes and cannot be used.

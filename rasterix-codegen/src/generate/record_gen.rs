@@ -1,16 +1,43 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::transform::lower_ir::LoweredRecord;
+use crate::transform::ir::IRCategory;
+use super::utils::{frn_to_fspec_position, item_field_name, item_struct_name, record_struct_name};
+
+/// One item's place in the record: its field, its type, and the FSPEC bit that
+/// says whether it is present. Entries come in FRN order, which is also the
+/// order items appear on the wire.
+struct Entry {
+    field_name: proc_macro2::Ident,
+    type_name: proc_macro2::Ident,
+    fspec_byte: usize,
+    fspec_bit: u8,
+}
+
+fn entries(category: &IRCategory) -> Vec<Entry> {
+    category
+        .items_by_frn()
+        .map(|(frn, item)| {
+            let (fspec_byte, fspec_bit) = frn_to_fspec_position(frn);
+            Entry {
+                field_name: item_field_name(&item.id),
+                type_name: item_struct_name(&item.id),
+                fspec_byte,
+                fspec_bit,
+            }
+        })
+        .collect()
+}
 
 /// Generates the data Record struct and its implementations.
 ///
 /// The record struct contains all items as Option fields, with an FSPEC
 /// that is automatically managed during decode/encode.
-pub fn generate_record(record: &LoweredRecord) -> TokenStream {
-    let record_name = &record.name;
+pub fn generate_record(category: &IRCategory) -> TokenStream {
+    let record_name = record_struct_name();
+    let entries = entries(category);
 
-    let fields: Vec<_> = record.entries.iter().map(|entry| {
+    let fields: Vec<_> = entries.iter().map(|entry| {
         let field_name = &entry.field_name;
         let item_type = &entry.type_name;
         quote! {
@@ -18,28 +45,7 @@ pub fn generate_record(record: &LoweredRecord) -> TokenStream {
         }
     }).collect();
 
-    let decode_impl = generate_record_decode(record);
-    let encode_impl = generate_record_encode(record);
-
-    quote! {
-        /// ASTERIX Category record.
-        ///
-        /// Contains optional data items, each controlled by a bit in the FSPEC.
-        #[derive(Debug, Clone, PartialEq)]
-        pub struct #record_name {
-            #(#fields),*
-        }
-
-        #decode_impl
-
-        #encode_impl
-    }
-}
-
-fn generate_record_decode(record: &LoweredRecord) -> TokenStream {
-    let record_name = &record.name;
-
-    let decode_fields: Vec<_> = record.entries.iter().map(|entry| {
+    let decode_fields: Vec<_> = entries.iter().map(|entry| {
         let field_name = &entry.field_name;
         let item_type = &entry.type_name;
         let byte = entry.fspec_byte;
@@ -54,25 +60,7 @@ fn generate_record_decode(record: &LoweredRecord) -> TokenStream {
         }
     }).collect();
 
-    quote! {
-        impl Decode for #record_name {
-            fn decode<R: std::io::Read>(
-                reader: &mut BitReader<R>,
-            ) -> Result<Self, DecodeError> {
-                let fspec = Fspec::read(reader)?;
-
-                Ok(Self {
-                    #(#decode_fields),*
-                })
-            }
-        }
-    }
-}
-
-fn generate_record_encode(record: &LoweredRecord) -> TokenStream {
-    let record_name = &record.name;
-
-    let fspec_setup: Vec<_> = record.entries.iter().map(|entry| {
+    let fspec_setup: Vec<_> = entries.iter().map(|entry| {
         let field_name = &entry.field_name;
         let byte = entry.fspec_byte;
         let bit = entry.fspec_bit;
@@ -84,7 +72,7 @@ fn generate_record_encode(record: &LoweredRecord) -> TokenStream {
         }
     }).collect();
 
-    let encode_items: Vec<_> = record.entries.iter().map(|entry| {
+    let encode_items: Vec<_> = entries.iter().map(|entry| {
         let field_name = &entry.field_name;
 
         quote! {
@@ -95,6 +83,26 @@ fn generate_record_encode(record: &LoweredRecord) -> TokenStream {
     }).collect();
 
     quote! {
+        /// ASTERIX Category record.
+        ///
+        /// Contains optional data items, each controlled by a bit in the FSPEC.
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct #record_name {
+            #(#fields),*
+        }
+
+        impl Decode for #record_name {
+            fn decode<R: std::io::Read>(
+                reader: &mut BitReader<R>,
+            ) -> Result<Self, DecodeError> {
+                let fspec = Fspec::read(reader)?;
+
+                Ok(Self {
+                    #(#decode_fields),*
+                })
+            }
+        }
+
         impl Encode for #record_name {
             fn encode<W: std::io::Write>(
                 &self,
@@ -113,41 +121,68 @@ fn generate_record_encode(record: &LoweredRecord) -> TokenStream {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use quote::format_ident;
+    use crate::transform::ir::{FieldKind, IRElement, IRItem, IRLayout, UapSlot};
     use test_utils::assert_code_contains;
-    use crate::transform::lower_ir::RecordEntry;
+
+    fn item(id: &str) -> IRItem {
+        IRItem {
+            id: id.into(),
+            layout: IRLayout::Fixed {
+                bytes: 1,
+                elements: vec![IRElement::Field { name: "code".into(), bits: 8, kind: FieldKind::Unsigned }],
+            },
+        }
+    }
 
     #[test]
     fn test_generate_record() {
-        let record = LoweredRecord {
-            name: format_ident!("Record"),
-            entries: vec![
-                RecordEntry {
-                    field_name: format_ident!("item010"),
-                    type_name: format_ident!("Item010"),
-                    fspec_byte: 0,
-                    fspec_bit: 0,
-                },
-                RecordEntry {
-                    field_name: format_ident!("item020"),
-                    type_name: format_ident!("Item020"),
-                    fspec_byte: 0,
-                    fspec_bit: 1,
-                },
-            ],
+        let category = IRCategory {
+            id: 48,
+            items: vec![item("010"), item("SP")],
+            uap: vec![slot("010"), slot("SP")],
         };
 
-        
-        let result = generate_record(&record);
-        let code = result.to_string();
-
-        let expected_fragments = vec![
+        let code = generate_record(&category).to_string();
+        assert_code_contains(&code, &[
             "pub struct Record",
             "pub item010 : Option < Item010 >",
-            "pub item020 : Option < Item020 >",
+            "pub itemsp : Option < ItemSp >",
             "impl Decode for Record",
             "impl Encode for Record",
-        ];
-        assert_code_contains(&code, &expected_fragments);
+        ]);
+    }
+
+    fn slot(id: &str) -> UapSlot {
+        UapSlot::Item(id.into())
+    }
+
+    #[test]
+    fn fspec_position_comes_from_the_uap_position() {
+        // Six spares push I062/290 to FRN 8, the first bit of the second FSPEC byte.
+        let mut uap = vec![slot("010")];
+        uap.extend(std::iter::repeat_n(UapSlot::Spare, 6));
+        uap.push(slot("290"));
+        let category = IRCategory { id: 62, items: vec![item("010"), item("290")], uap };
+
+        let code = generate_record(&category).to_string();
+        assert_code_contains(&code, &[
+            "fspec . is_set (0usize , 0u8)",
+            "fspec . is_set (1usize , 0u8)",
+        ]);
+    }
+
+    #[test]
+    fn items_go_on_the_wire_in_uap_order() {
+        // Defined 020 first, but the UAP puts 010 first.
+        let category = IRCategory {
+            id: 48,
+            items: vec![item("020"), item("010")],
+            uap: vec![slot("010"), slot("020")],
+        };
+
+        let code = generate_record(&category).to_string();
+        let first = code.find("self . item010 { item . encode").unwrap();
+        let second = code.find("self . item020 { item . encode").unwrap();
+        assert!(first < second, "{code}");
     }
 }

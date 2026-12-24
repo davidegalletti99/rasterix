@@ -4,7 +4,7 @@
 //! from the intermediate representation (IR).
 
 use rasterix_codegen::generate::generate;
-use rasterix_codegen::parse::parser::parse_category;
+use rasterix_codegen::parse::parse_category;
 use rasterix_codegen::transform::transformer::to_ir;
 use test_utils::{
     assert_code_contains, assert_code_not_contains, load_fixture,
@@ -15,7 +15,7 @@ fn generate_from_fixture(category: &str, filename: &str) -> String {
     let xml = load_fixture(category, filename);
     let parsed = parse_category(&xml).expect("Failed to parse XML fixture");
     let ir = to_ir(parsed).expect("Failed to transform IR");
-    let tokens = generate(&ir).expect("Failed to generate code");
+    let tokens = generate(&ir);
     tokens.to_string()
 }
 
@@ -94,11 +94,11 @@ fn generate_enum_code() {
     let code = generate_from_fixture("valid", "enum_basic.xml");
 
     assert_code_contains(&code, &[
-        "pub enum TargetType",
+        "pub enum Item010TargetType",
         "Psr = 1u8",
         "Ssr = 2u8",
         "Unknown (u8)",
-        "impl TryFrom < u8 > for TargetType",
+        "impl From < u8 > for Item010TargetType",
     ]);
 }
 

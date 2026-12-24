@@ -3,7 +3,7 @@
 //! These tests verify that the XML parser correctly transforms ASTERIX XML
 //! definitions into the xml_model data structures.
 
-use rasterix_codegen::parse::parser::parse_category;
+use rasterix_codegen::parse::parse_category;
 use rasterix_codegen::parse::xml_model::*;
 use test_utils::load_fixture;
 
@@ -18,8 +18,8 @@ fn parse_simple_fixed_item() {
 
     assert_eq!(category.id, 1);
     assert_eq!(category.items.len(), 1);
-    assert_eq!(category.items[0].id, 10);
-    assert_eq!(category.items[0].frn, 1);
+    assert_eq!(category.items[0].id, "010");
+    assert!(matches!(&category.uap.slots[..], [UapEntry::Entry { item }] if item == "010"));
 }
 
 #[test]

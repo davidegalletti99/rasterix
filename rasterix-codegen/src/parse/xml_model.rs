@@ -14,19 +14,40 @@ pub struct Category {
 
     #[serde(rename = "item", default)]
     pub items: Vec<Item>,
+
+    /// The User Application Profile, placing the items in the record
+    pub uap: Uap,
+}
+
+/// The User Application Profile: the record's FSPEC slots in FRN order.
+#[derive(Debug, Deserialize)]
+pub struct Uap {
+    #[serde(rename = "$value", default)]
+    pub slots: Vec<UapEntry>,
+}
+
+/// One FSPEC slot of the UAP.
+#[derive(Debug, Deserialize)]
+pub enum UapEntry {
+    /// `<entry item="010"/>`: the slot holds the item with this id.
+    #[serde(rename = "entry")]
+    Entry {
+        #[serde(rename = "@item")]
+        item: String,
+    },
+
+    /// `<spare/>`: an unassigned FRN (asterix-specs' `-`).
+    #[serde(rename = "spare")]
+    Spare(CompoundSpare),
 }
 
 /// Represents a single data item within a category.
 #[derive(Debug, Deserialize)]
 pub struct Item {
+    /// Data Item identifier, e.g. "010" for I048/010 or "SP". It names the
+    /// generated struct and the item's UAP entry, and never reaches the wire.
     #[serde(rename = "@id")]
-    pub id: u8,
-
-    /// Field Reference Number as defined by the ASTERIX standard (1-indexed).
-    /// Per EUROCONTROL-SPEC-0149: FRN 1 is the first item in the record FSPEC,
-    /// mapping to the MSB of the first FSPEC byte (0x80).
-    #[serde(rename = "@frn")]
-    pub frn: u8,
+    pub id: String,
 
     /// The structural definition of this item
     #[serde(rename = "$value")]
@@ -44,7 +65,7 @@ pub enum ItemStructure {
     Fixed(SimpleItem),
     
     #[serde(rename = "explicit")]
-    Explicit(SimpleItem),
+    Explicit(ExplicitItem),
     
     #[serde(rename = "extended")]
     Extended(ExtendedItem),
@@ -59,8 +80,27 @@ pub enum ItemStructure {
 /// A simple item with a fixed byte size and list of elements.
 #[derive(Debug, Deserialize)]
 pub struct SimpleItem {
+    /// Sub-item name, required when this structure is a compound child
+    #[serde(rename = "@id", default)]
+    pub id: Option<String>,
+
     #[serde(rename = "@bytes")]
     pub bytes: usize,
+
+    #[serde(rename = "$value", default)]
+    pub elements: Vec<Element>,
+}
+
+/// An explicit item: a length byte followed by the payload. Without `bytes`
+/// the payload is opaque and its length is only known at runtime.
+#[derive(Debug, Deserialize)]
+pub struct ExplicitItem {
+    /// Sub-item name, required when this structure is a compound child
+    #[serde(rename = "@id", default)]
+    pub id: Option<String>,
+
+    #[serde(rename = "@bytes")]
+    pub bytes: Option<usize>,
 
     #[serde(rename = "$value", default)]
     pub elements: Vec<Element>,
@@ -69,6 +109,10 @@ pub struct SimpleItem {
 /// An extended item with part groups and automatic FX bits.
 #[derive(Debug, Deserialize)]
 pub struct ExtendedItem {
+    /// Sub-item name, required when this structure is a compound child
+    #[serde(rename = "@id", default)]
+    pub id: Option<String>,
+
     #[serde(rename = "@bytes")]
     pub bytes: usize,
     
@@ -89,6 +133,10 @@ pub struct PartGroup {
 /// A repetitive item that repeats a fixed structure N times.
 #[derive(Debug, Deserialize)]
 pub struct RepetitiveItem {
+    /// Sub-item name, required when this structure is a compound child
+    #[serde(rename = "@id", default)]
+    pub id: Option<String>,
+
     #[serde(rename = "@bytes")]
     pub bytes: usize,
 
@@ -113,14 +161,23 @@ pub enum CompoundableItem {
     Fixed(SimpleItem),
     
     #[serde(rename = "explicit")]
-    Explicit(SimpleItem),
+    Explicit(ExplicitItem),
     
     #[serde(rename = "extended")]
     Extended(ExtendedItem),
     
     #[serde(rename = "repetitive")]
     Repetitive(RepetitiveItem),
+
+    /// An unassigned FSPEC bit slot: `<spare/>` (no attributes) skips one
+    /// compound FSPEC position without defining a sub-item.
+    #[serde(rename = "spare")]
+    Spare(CompoundSpare),
 }
+
+/// Empty marker for an unassigned compound FSPEC slot.
+#[derive(Debug, Deserialize)]
+pub struct CompoundSpare {}
 
 //
 // Leaf / structural nodes

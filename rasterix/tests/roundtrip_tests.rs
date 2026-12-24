@@ -7,8 +7,6 @@
 //! **IMPORTANT**: These tests use REAL GENERATED CODE, not manual implementations.
 //! If the code generator changes, these tests will reflect those changes.
 
-mod roundtrip;
-
 // Include the generated modules from build.rs
 // This code is generated from testdata/valid/*.xml at compile time
 include!(concat!(env!("OUT_DIR"), "/generated/mod.rs"));
@@ -213,9 +211,9 @@ fn roundtrip_string_field_shorter_than_field() {
     }
 
     // Wire format: ICAO 6-bit "ABC" padded to 8 chars in 6 bytes
-    // A=1, B=2, C=3, then 5 spaces (code 0)
+    // A=1, B=2, C=3, then 5 spaces (code 32)
     assert_eq!(buffer.len(), 6);
-    assert_eq!(buffer, vec![0x04, 0x20, 0xC0, 0x00, 0x00, 0x00]);
+    assert_eq!(buffer, vec![0x04, 0x20, 0xE0, 0x82, 0x08, 0x20]);
 
     let mut reader = BitReader::new(Cursor::new(&buffer));
     let decoded = Item240::decode(&mut reader).unwrap();
@@ -237,8 +235,8 @@ fn roundtrip_string_field_empty() {
         writer.flush().unwrap();
     }
 
-    // All ICAO space codes (0) → 6 zero bytes
-    assert_eq!(buffer, vec![0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
+    // All ICAO space codes (32=100000)
+    assert_eq!(buffer, vec![0x82, 0x08, 0x20, 0x82, 0x08, 0x20]);
 
     let mut reader = BitReader::new(Cursor::new(&buffer));
     let decoded = Item240::decode(&mut reader).unwrap();
@@ -251,10 +249,10 @@ fn roundtrip_string_field_known_bytes() {
     use multi_item_record::cat048::*;
 
     // Decode from ICAO 6-bit encoding of "BAW123":
-    // B=2, A=1, W=23, 1=49, 2=50, 3=51, SP=0, SP=0
-    // 000010|000001|010111|110001|110010|110011|000000|000000
-    // → [0x08, 0x15, 0xF1, 0xCB, 0x30, 0x00]
-    let bytes = [0x08u8, 0x15, 0xF1, 0xCB, 0x30, 0x00];
+    // B=2, A=1, W=23, 1=49, 2=50, 3=51, SP=32, SP=32
+    // 000010|000001|010111|110001|110010|110011|100000|100000
+    // → [0x08, 0x15, 0xF1, 0xCB, 0x38, 0x20]
+    let bytes = [0x08u8, 0x15, 0xF1, 0xCB, 0x38, 0x20];
 
     let mut reader = BitReader::new(Cursor::new(&bytes));
     let item = Item240::decode(&mut reader).unwrap();
@@ -306,7 +304,7 @@ fn roundtrip_enum_known_values() {
 
     // Test with known enum values
     let original = Item010 {
-        target_type: TargetType::Psr,
+        target_type: Item010TargetType::Psr,
     };
 
     let mut buffer = Vec::new();
@@ -326,7 +324,7 @@ fn roundtrip_enum_known_values() {
 fn roundtrip_enum_all_variants() {
     use enum_basic::cat001::*;
 
-    for variant in [TargetType::Psr, TargetType::Ssr] {
+    for variant in [Item010TargetType::Psr, Item010TargetType::Ssr] {
         let original = Item010 {
             target_type: variant.clone(),
         };
@@ -456,7 +454,8 @@ fn roundtrip_compound_partial_subitems() {
 fn roundtrip_repetitive_basic() {
     use repetitive_basic::cat001::*;
 
-    // The repetitive_basic.xml fixture has counter="5", meaning exactly 5 elements
+    // counter="5" is the width of the length prefix in bits, not a fixed element
+    // count; the five elements below are just what this case happens to encode.
     let original = Item070 {
         items: vec![
             Item070Element { azimuth: 100 },
@@ -750,4 +749,376 @@ fn datablock_decode_length_too_small() {
     let mut reader = BitReader::new(Cursor::new(&data));
     let result = DataBlock::decode(&mut reader);
     assert!(result.is_err());
+}
+
+// ============================================================================
+// Extended Item FX Termination
+// ============================================================================
+//
+// The encoder terminates every extended part with an FX bit, including the
+// last one. A decoder that skips that final bit stays one bit out of phase for
+// the rest of the record, which is invisible when the extended item is last
+// (the stray bit falls into the flush padding) and corrupts everything when
+// another item follows it.
+
+#[test]
+fn roundtrip_extended_followed_by_another_item() {
+    use bench_record::cat062::*;
+
+    let original = Record {
+        item010: None,
+        item015: None,
+        item020: Some(Item020 {
+            part0: Item020Part0 { typ: 5, src: 9 },
+            part1: Some(Item020Part1 { conf: 17 }),
+            part2: Some(Item020Part2 { ext: 42 }),
+        }),
+        // Sits after the extended item, so any leftover FX bit shifts it.
+        item040: Some(Item040 {
+            items: vec![Item040Element { track: 0xBEEF }],
+        }),
+        item060: None,
+        item080: None,
+        item100: None,
+        item245: None,
+        item290: None,
+    };
+    let block = DataBlock::with_records(vec![original.clone()]);
+
+    let mut buffer = Vec::new();
+    {
+        let mut writer = BitWriter::new(&mut buffer);
+        block.encode(&mut writer).unwrap();
+        writer.flush().unwrap();
+    }
+
+    let mut reader = BitReader::new(Cursor::new(&buffer));
+    let decoded = DataBlock::decode(&mut reader).unwrap();
+
+    assert_eq!(block, decoded);
+}
+
+#[test]
+fn roundtrip_extended_first_part_only() {
+    use bench_record::cat062::*;
+
+    let original = Record {
+        item010: None,
+        item015: None,
+        item020: Some(Item020 {
+            part0: Item020Part0 { typ: 3, src: 6 },
+            part1: None,
+            part2: None,
+        }),
+        item040: Some(Item040 {
+            items: vec![Item040Element { track: 1 }],
+        }),
+        item060: None,
+        item080: None,
+        item100: None,
+        item245: None,
+        item290: None,
+    };
+    let block = DataBlock::with_records(vec![original]);
+
+    let mut buffer = Vec::new();
+    {
+        let mut writer = BitWriter::new(&mut buffer);
+        block.encode(&mut writer).unwrap();
+        writer.flush().unwrap();
+    }
+
+    let mut reader = BitReader::new(Cursor::new(&buffer));
+    let decoded = DataBlock::decode(&mut reader).unwrap();
+
+    assert_eq!(block, decoded);
+}
+
+// ============================================================================
+// asterix-specs Alignment Tests (repetitive fx, compound hole, ascii string)
+// ============================================================================
+
+#[test]
+fn roundtrip_repetitive_fx() {
+    use ast_alignment::cat099::*;
+
+    for count in [1, 2, 5] {
+        let original = Item010 {
+            items: (0..count)
+                .map(|i| Item010Element { mode: (i % 4) as u8, value: (i * 3) as u8 })
+                .collect(),
+        };
+
+        let mut buffer = Vec::new();
+        {
+            let mut writer = BitWriter::new(&mut buffer);
+            original.encode(&mut writer).unwrap();
+            writer.flush().unwrap();
+        }
+        // One byte per repetition, FX bit included — no counter prefix.
+        assert_eq!(buffer.len(), count);
+
+        let mut reader = BitReader::new(Cursor::new(&buffer));
+        let decoded = Item010::decode(&mut reader).unwrap();
+        assert_eq!(original, decoded);
+    }
+}
+
+#[test]
+fn repetitive_fx_wire_format() {
+    use ast_alignment::cat099::*;
+
+    // mode=0b11, value=0b10101, FX=0 → 0b11_10101_0 = 0xEA
+    let original = Item010 {
+        items: vec![Item010Element { mode: 0b11, value: 0b10101 }],
+    };
+    let mut buffer = Vec::new();
+    {
+        let mut writer = BitWriter::new(&mut buffer);
+        original.encode(&mut writer).unwrap();
+        writer.flush().unwrap();
+    }
+    assert_eq!(buffer, vec![0xEA]);
+}
+
+#[test]
+fn repetitive_fx_empty_encode_fails() {
+    use ast_alignment::cat099::*;
+
+    let original = Item010 { items: vec![] };
+    let mut buffer = Vec::new();
+    let mut writer = BitWriter::new(&mut buffer);
+    assert!(original.encode(&mut writer).is_err());
+}
+
+#[test]
+fn roundtrip_compound_with_fspec_hole() {
+    use ast_alignment::cat099::*;
+
+    let original = Item020 {
+        sub1: Some(Item020Sub1 { alpha: 0xAB }),
+        sub3: Some(Item020Sub3 { beta: 0x1234 }),
+    };
+
+    let mut buffer = Vec::new();
+    {
+        let mut writer = BitWriter::new(&mut buffer);
+        original.encode(&mut writer).unwrap();
+        writer.flush().unwrap();
+    }
+    // The <spare/> slot skips FSPEC bit 2: sub1 → 0x80, sub3 → 0x20.
+    assert_eq!(buffer, vec![0xA0, 0xAB, 0x12, 0x34]);
+
+    let mut reader = BitReader::new(Cursor::new(&buffer));
+    let decoded = Item020::decode(&mut reader).unwrap();
+    assert_eq!(original, decoded);
+}
+
+#[test]
+fn roundtrip_ascii_string() {
+    use ast_alignment::cat099::*;
+
+    let original = Item030 { designator: "AB1".to_string() };
+
+    let mut buffer = Vec::new();
+    {
+        let mut writer = BitWriter::new(&mut buffer);
+        original.encode(&mut writer).unwrap();
+        writer.flush().unwrap();
+    }
+    // Plain ASCII bytes, space-padded to 4 bytes.
+    assert_eq!(buffer, vec![0x41, 0x42, 0x31, 0x20]);
+
+    let mut reader = BitReader::new(Cursor::new(&buffer));
+    let decoded = Item030::decode(&mut reader).unwrap();
+    assert_eq!(original, decoded);
+}
+
+#[test]
+fn roundtrip_signed_field() {
+    use ast_alignment::cat099::*;
+
+    // Two's complement, 12 bits: -1 → 0xFFF, -2048 → 0x800.
+    let original = Item040 { dx: -1, dy: -2048 };
+    let mut buffer = Vec::new();
+    {
+        let mut writer = BitWriter::new(&mut buffer);
+        original.encode(&mut writer).unwrap();
+        writer.flush().unwrap();
+    }
+    assert_eq!(buffer, vec![0xFF, 0xF8, 0x00]);
+
+    for (dx, dy) in [(-1, -2048), (2047, 0), (0, -1), (-2048, 2047)] {
+        let original = Item040 { dx, dy };
+        let mut buffer = Vec::new();
+        {
+            let mut writer = BitWriter::new(&mut buffer);
+            original.encode(&mut writer).unwrap();
+            writer.flush().unwrap();
+        }
+        let mut reader = BitReader::new(Cursor::new(&buffer));
+        assert_eq!(original, Item040::decode(&mut reader).unwrap());
+    }
+}
+
+#[test]
+fn roundtrip_opaque_explicit() {
+    use ast_alignment::cat099::*;
+
+    for data in [vec![], vec![0xAB], (0..=253).collect::<Vec<u8>>()] {
+        let original = Item050 { data: data.clone() };
+        let mut buffer = Vec::new();
+        {
+            let mut writer = BitWriter::new(&mut buffer);
+            original.encode(&mut writer).unwrap();
+            writer.flush().unwrap();
+        }
+        // The length byte counts itself.
+        assert_eq!(buffer[0] as usize, data.len() + 1);
+        assert_eq!(&buffer[1..], &data[..]);
+
+        let mut reader = BitReader::new(Cursor::new(&buffer));
+        assert_eq!(original, Item050::decode(&mut reader).unwrap());
+    }
+
+    // 254 payload bytes is the most one length byte can count.
+    let too_long = Item050 { data: vec![0; 255] };
+    let mut buffer = Vec::new();
+    assert!(too_long.encode(&mut BitWriter::new(&mut buffer)).is_err());
+
+    // A zero length cannot count its own byte.
+    let mut reader = BitReader::new(Cursor::new(&[0u8][..]));
+    assert!(Item050::decode(&mut reader).is_err());
+}
+
+// ============================================================================
+// CAT048 from asterix-specs JSON
+// ============================================================================
+
+#[test]
+fn cat048_json_record_roundtrip() {
+    use cat048_json::cat048::*;
+
+    // FSPEC: FRN 1-3 (I010, I140, I020), no FX.
+    // I010: SAC=1 SIC=2. I140: 0x123456.
+    // I020 first part: TYP=001 (single PSR), SIM RDP SPI RAB = 0, FX = 0.
+    let bytes = [0xE0, 0x01, 0x02, 0x12, 0x34, 0x56, 0x20];
+
+    let mut reader = BitReader::new(Cursor::new(&bytes));
+    let record = Record::decode(&mut reader).unwrap();
+    assert_eq!(record.item010, Some(Item010 { sac: 1, sic: 2 }));
+    assert_eq!(record.item140, Some(Item140 { value: 0x123456 }));
+    let item020 = record.item020.as_ref().unwrap();
+    assert_eq!(item020.part0.typ, Item020Part0Typ::SinglePsrDetection);
+    assert_eq!(item020.part0.sim, Item020Part0Sim::from(0));
+    assert_eq!(item020.part1, None);
+
+    let mut buffer = Vec::new();
+    {
+        let mut writer = BitWriter::new(&mut buffer);
+        record.encode(&mut writer).unwrap();
+        writer.flush().unwrap();
+    }
+    assert_eq!(buffer, bytes);
+}
+
+#[test]
+fn cat048_json_compound_roundtrip() {
+    use cat048_json::cat048::*;
+
+    let original = Item130 {
+        srl: Some(Item130Srl { value: 0x10 }),
+        srr: None,
+        sam: Some(Item130Sam { value: -10 }),
+        prl: None,
+        pam: None,
+        rpd: None,
+        apd: None,
+    };
+
+    let mut buffer = Vec::new();
+    {
+        let mut writer = BitWriter::new(&mut buffer);
+        original.encode(&mut writer).unwrap();
+        writer.flush().unwrap();
+    }
+    // FSPEC: SRL (slot 1) and SAM (slot 3) → 0xA0; SAM is two's complement.
+    assert_eq!(buffer, [0xA0, 0x10, 0xF6]);
+
+    let mut reader = BitReader::new(Cursor::new(&buffer));
+    assert_eq!(Item130::decode(&mut reader).unwrap(), original);
+}
+
+#[test]
+fn cat048_json_multi_item_record_roundtrip() {
+    use cat048_json::cat048::*;
+
+    #[rustfmt::skip]
+    let bytes = [
+        // FSPEC, 4 bytes: FRN 3, 6 | 9, 10 | 16, 20 | 27 (SP); FX on all but the last.
+        0x25, 0x61, 0x45, 0x04,
+        // I020, 3 parts. Part 0: TYP=101 SIM=0 RDP=0 SPI=1 RAB=0 FX=1.
+        // Part 1: TST=0 ERR=0 XPP=1 ME=0 MI=0 FOE/FRI=10 FX=1.
+        // Part 2 (nested groups): ADSB EP=1 VAL=1, SCN EP=0 VAL=0, PAI EP=1 VAL=0, spare, FX=0.
+        0xA5, 0x25, 0xC8,
+        // I090: V=0 G=1 FL=-200 (14-bit two's complement 0x3F38).
+        0x7F, 0x38,
+        // I240: "ABCDEFGH" in ICAO 6-bit characters 1..8.
+        0x04, 0x20, 0xC4, 0x14, 0x61, 0xC8,
+        // I250: REP=1, MBDATA=0x01020304050607, BDS1=4, BDS2=0.
+        0x01, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x40,
+        // I030: two 7-bit codes, 1 then 3, FX-terminated.
+        0x03, 0x06,
+        // I120: FSPEC CAL+RDS; CAL: D=1, spare 5, CAL=-3 (10-bit); RDS: REP=1, DOP AMB FRQ.
+        0xC0, 0x83, 0xFD, 0x01, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06,
+        // SP: length 3 (counts itself), then two opaque bytes.
+        0x03, 0xAA, 0xBB,
+    ];
+
+    let mut reader = BitReader::new(Cursor::new(&bytes));
+    let record = Record::decode(&mut reader).unwrap();
+
+    let i020 = record.item020.as_ref().unwrap();
+    assert_eq!(i020.part0.typ, Item020Part0Typ::from(5));
+    assert_eq!(i020.part0.spi, Item020Part0Spi::from(1));
+    let part1 = i020.part1.as_ref().unwrap();
+    assert_eq!(part1.xpp, Item020Part1Xpp::from(1));
+    assert_eq!(part1.foefri, Item020Part1Foefri::from(2));
+    let part2 = i020.part2.as_ref().unwrap();
+    assert_eq!(
+        (part2.adsb_ep, part2.adsb_val, part2.scn_ep, part2.pai_ep, part2.pai_val),
+        (
+            Item020Part2AdsbEp::from(1),
+            Item020Part2AdsbVal::from(1),
+            Item020Part2ScnEp::from(0),
+            Item020Part2PaiEp::from(1),
+            Item020Part2PaiVal::from(0),
+        )
+    );
+    assert_eq!(i020.part3, None);
+
+    let i090 = record.item090.as_ref().unwrap();
+    assert_eq!((i090.v, i090.g, i090.fl), (Item090V::from(0), Item090G::from(1), -200));
+    assert_eq!(record.item240.as_ref().unwrap().value, "ABCDEFGH");
+    let i250 = &record.item250.as_ref().unwrap().items;
+    assert_eq!(i250, &[Item250Element { mbdata: 0x01020304050607, bds1: 4, bds2: 0 }]);
+    let i030: Vec<u8> = record.item030.as_ref().unwrap().items.iter().map(|e| u8::from(e.value)).collect();
+    assert_eq!(i030, [1, 3]);
+    let i120 = record.item120.as_ref().unwrap();
+    let cal = i120.cal.as_ref().unwrap();
+    assert_eq!((cal.d, cal.cal), (Item120CalD::from(1), -3));
+    assert_eq!(
+        i120.rds.as_ref().unwrap().items,
+        [Item120RdsElement { dop: 0x0102, amb: 0x0304, frq: 0x0506 }]
+    );
+    assert_eq!(record.itemsp, Some(ItemSp { data: vec![0xAA, 0xBB] }));
+    assert_eq!(record.item010, None);
+
+    let mut buffer = Vec::new();
+    {
+        let mut writer = BitWriter::new(&mut buffer);
+        record.encode(&mut writer).unwrap();
+        writer.flush().unwrap();
+    }
+    assert_eq!(buffer, bytes);
 }

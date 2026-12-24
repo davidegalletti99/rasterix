@@ -5,7 +5,7 @@
 //! the resulting structures.
 
 use rasterix_codegen::error::CodegenError;
-use rasterix_codegen::parse::parser::parse_category;
+use rasterix_codegen::parse::parse_category;
 use rasterix_codegen::transform::ir::*;
 use rasterix_codegen::transform::transformer::to_ir;
 use test_utils::load_fixture;
@@ -27,8 +27,8 @@ fn transform_simple_fixed_to_ir() {
 
     assert_eq!(ir.category.id, 1);
     assert_eq!(ir.category.items.len(), 1);
-    assert_eq!(ir.category.items[0].id, 10);
-    assert_eq!(ir.category.items[0].frn, 1);
+    assert_eq!(ir.category.items[0].id, "010");
+    assert_eq!(ir.category.uap, vec![UapSlot::Item("010".into())]);
 }
 
 #[test]
@@ -39,9 +39,9 @@ fn transform_preserves_item_order() {
     assert!(ir.category.items.len() >= 2);
 
     // Items should be in order by their position in XML
-    let ids: Vec<u8> = ir.category.items.iter().map(|i| i.id).collect();
-    assert_eq!(ids[0], 10);
-    assert_eq!(ids[1], 20);
+    let ids: Vec<&str> = ir.category.items.iter().map(|i| i.id.as_str()).collect();
+    assert_eq!(ids[0], "010");
+    assert_eq!(ids[1], "020");
 }
 
 // ============================================================================
@@ -91,6 +91,8 @@ fn transform_compound_layout() {
             for (i, sub_item) in sub_items.iter().enumerate() {
                 assert_eq!(sub_item.index, i + 1);
             }
+            let names: Vec<&str> = sub_items.iter().map(|s| s.name.as_str()).collect();
+            assert_eq!(names, ["sub1", "sub2"]);
         }
         _ => panic!("Expected Compound layout"),
     }
@@ -101,9 +103,9 @@ fn transform_repetitive_layout() {
     let ir = build_ir_from_fixture("valid", "repetitive_basic.xml");
 
     match &ir.category.items[0].layout {
-        IRLayout::Repetitive { bytes, counter_bytes, elements } => {
+        IRLayout::Repetitive { bytes, counter_bits, elements } => {
             assert!(*bytes > 0);
-            assert!(*counter_bytes > 0);
+            assert_eq!(*counter_bits, Some(5));
             assert!(!elements.is_empty());
         }
         _ => panic!("Expected Repetitive layout"),
@@ -134,10 +136,10 @@ fn transform_field_element() {
     match &ir.category.items[0].layout {
         IRLayout::Fixed { elements, .. } => {
             match &elements[0] {
-                IRElement::Field { name, bits, is_string } => {
+                IRElement::Field { name, bits, kind } => {
                     assert_eq!(name, "sac");
                     assert_eq!(*bits, 8);
-                    assert_eq!(*is_string, false);
+                    assert_eq!(*kind, FieldKind::Unsigned);
                 }
                 _ => panic!("Expected Field element"),
             }
@@ -232,7 +234,8 @@ fn transform_compound_with_nested_layouts() {
                     IRLayout::Fixed { .. } |
                     IRLayout::Extended { .. } |
                     IRLayout::Repetitive { .. } |
-                    IRLayout::Explicit { .. } => {
+                    IRLayout::Explicit { .. } |
+                    IRLayout::OpaqueExplicit => {
                         // Valid nested layout types
                     }
                     IRLayout::Compound { .. } => {
@@ -274,4 +277,23 @@ fn transform_handles_same_name_different_parts() {
 fn transform_handles_same_name_different_subitems() {
     let ir = build_ir_from_fixture("valid", "same_name_different_subitems.xml");
     assert!(!ir.category.items.is_empty());
+}
+
+#[test]
+fn compound_sub_item_without_id_is_rejected() {
+    let xml = r#"<category id="001">
+        <item id="100">
+            <compound>
+                <fixed bytes="1"><field name="a" bits="8"/></fixed>
+            </compound>
+        </item>
+        <uap><entry item="100"/></uap>
+    </category>"#;
+    let parsed = parse_category(xml).expect("well-formed XML");
+
+    let err = to_ir(parsed).unwrap_err();
+    assert!(
+        matches!(err, CodegenError::MissingSubItemId { ref item, index: 1 } if item == "100"),
+        "got: {err}"
+    );
 }

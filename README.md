@@ -14,7 +14,7 @@ In practice, ASTERIX carries:
 - **MLAT positions** — multilateration fixes derived from time-difference-of-arrival across receiver networks
 - **System status and alarms** — sensor health, track quality indicators, and operational notices
 
-The format organises data into numbered **categories** (e.g. CAT 048 for monoradar target reports, CAT 062 for SDPS tracks). Each category defines a set of optional **data items**, and a compact bit-field header called the **FSPEC** (Field Specification) indicates which items are present in each record. Items are identified by a 1-indexed **Field Reference Number (FRN)**, matching the bit position in the FSPEC.
+The format organises data into numbered **categories** (e.g. CAT 048 for monoradar target reports, CAT 062 for SDPS tracks). Each category defines a set of optional **data items**, and a compact bit-field header called the **FSPEC** (Field Specification) indicates which items are present in each record. Items are identified by a 1-indexed **Field Reference Number (FRN)**, matching the bit position in the FSPEC; the category's **UAP** (User Application Profile) assigns each item its FRN.
 
 The full specification is published by EUROCONTROL as [EUROCONTROL-SPEC-0149](https://www.eurocontrol.int/asterix) and is freely available.
 
@@ -47,34 +47,47 @@ rasterix = "0.1"  # If generating code at build time
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE category SYSTEM "rasterix.dtd">
 <category id="048">
-    <item id="010" frn="1">
+    <item id="010">
         <fixed bytes="2">
             <field name="sac" bits="8"/>
             <field name="sic" bits="8"/>
         </fixed>
     </item>
-    <item id="140" frn="2">
+    <item id="140">
         <fixed bytes="3">
             <field name="time_of_day" bits="24"/>
         </fixed>
     </item>
+    <uap>
+        <entry item="010"/>
+        <entry item="140"/>
+    </uap>
 </category>
 ```
+
+#### Or start from an asterix-specs definition
+
+Instead of writing XML, you can use a definition published by
+[asterix-specs](https://zoranbosnjak.github.io/asterix-specs/) in its JSON form,
+unmodified. For CAT048 edition 1.32, download
+`https://zoranbosnjak.github.io/asterix-specs/specs/cat048/cats/cat1.32/definition.json`
+and pass that file to the builder exactly as you would an XML file; the `.json`
+extension selects this frontend. Constructs rasterix does not support yet
+(`case`-dependent items, BDS registers, `rfs`, multiple UAPs, expansion files)
+stop the build with an error naming the item.
 
 ### 2. Generate code using the Builder API
 
 ```rust
-use rasterix::codegen::builder::{Builder, RustBuilder};
+use rasterix::codegen::builder;
 
 fn main() -> std::io::Result<()> {
-    let builder = RustBuilder::new();
-
     // Generate from a single file
-    let code = builder.build("definitions/cat048.xml")?;
+    let code = builder::build("definitions/cat048.xml")?;
     std::fs::write("src/generated/cat048.rs", code)?;
 
     // Or generate from an entire directory
-    builder.build_directory("definitions/", "src/generated/")?;
+    builder::build_directory("definitions/", "src/generated/")?;
 
     Ok(())
 }
@@ -133,7 +146,7 @@ fn main() -> Result<(), DecodeError> {
 For automatic code generation at build time, add a `build.rs`:
 
 ```rust
-use rasterix::codegen::builder::{Builder, RustBuilder};
+use rasterix::codegen::builder;
 use std::env;
 use std::path::Path;
 
@@ -141,9 +154,8 @@ fn main() {
     println!("cargo:rerun-if-changed=definitions/");
 
     let out_dir = env::var("OUT_DIR").unwrap();
-    let builder = RustBuilder::new();
 
-    builder.build_file(
+    builder::build_file(
         "definitions/cat048.xml",
         &out_dir
     ).expect("Failed to generate code");
@@ -180,7 +192,7 @@ rasterix/
 │
 ├── rasterix-codegen/       # Code generation library
 │   └── src/
-│       ├── builder.rs      # High-level Builder API
+│       ├── builder.rs      # High-level build functions
 │       ├── parse/          # XML parsing
 │       ├── transform/      # IR transformation & validation
 │       └── generate/       # Rust code generation
@@ -249,13 +261,13 @@ From this XML:
 
 ```xml
 <category id="48">
-    <item id="010" frn="1">
+    <item id="010">
         <fixed bytes="2">
             <field name="sac" bits="8"/>
             <field name="sic" bits="8"/>
         </fixed>
     </item>
-    <item id="020" frn="2">
+    <item id="020">
         <fixed bytes="1">
             <enum name="target_type" bits="3">
                 <value name="PSR" value="1"/>
@@ -264,6 +276,10 @@ From this XML:
             <spare bits="5"/>
         </fixed>
     </item>
+    <uap>
+        <entry item="010"/>
+        <entry item="020"/>
+    </uap>
 </category>
 ```
 
@@ -331,7 +347,7 @@ The test suite includes:
 - **Transform tests** (18): IR transformation and validation
 - **Codegen tests** (22 integration + 27 unit): Code generation correctness
 - **Roundtrip tests** (31): Verify `decode(encode(value)) == value` using real generated code
-- **Builder tests** (14): High-level API tests
+- **Builder tests** (13): High-level API tests
 
 ## Contributing
 

@@ -1,4 +1,3 @@
 pub mod ir;
+pub mod spec_transformer;
 pub mod transformer;
-pub mod lower_ir;
-pub mod lowerer;

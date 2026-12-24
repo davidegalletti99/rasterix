@@ -12,10 +12,14 @@ Rasterix uses XML files to describe ASTERIX (All-purpose STructured Eurocontrol 
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE category SYSTEM "rasterix.dtd">
 <category id="048">
-    <item id="010" frn="1">
+    <item id="010">
         <!-- Data structure definition -->
     </item>
     <!-- More items... -->
+    <uap>
+        <entry item="010"/>
+        <!-- One entry per item, in FRN order -->
+    </uap>
 </category>
 ```
 
@@ -39,17 +43,41 @@ The root element representing an ASTERIX category.
 
 ### `<item>`
 
-A Data Item within the category. Each item has a unique identifier and a Field Reference Number (FRN) used in the FSPEC.
+A Data Item within the category, identified by a unique id. Its Field Reference Number (FRN) is not declared here: it comes from the item's position in the [`<uap>`](#uap).
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
 | `id` | Yes | Item identifier (e.g., "010", "020", "SP", "RE") |
-| `frn` | Yes | Field Reference Number for UAP ordering |
+
+The id names the generated code: `"010"` → `Item010` / `item010`, `"SP"` → `ItemSp` / `itemsp`.
 
 ```xml
-<item id="010" frn="1">
+<item id="010">
     <!-- One of: fixed, explicit, extended, repetitive, compound -->
 </item>
+```
+
+---
+
+### `<uap>`
+
+The User Application Profile: the record's FSPEC slots in order, after the last `<item>`. The Nth child is FRN N, so the UAP also fixes the order in which items appear on the wire, whatever order they are defined in. It mirrors the `uap` block of asterix-specs.
+
+| Child | Description |
+|-------|-------------|
+| `<entry item="..."/>` | The slot holds the item with this id |
+| `<spare/>` | An unassigned FRN (`-` in asterix-specs) |
+
+Every item must be listed exactly once, and every entry must name a defined item.
+
+```xml
+<uap>
+    <entry item="010"/>   <!-- FRN 1 -->
+    <entry item="140"/>   <!-- FRN 2 -->
+    <spare/>              <!-- FRN 3, unassigned -->
+    <entry item="020"/>   <!-- FRN 4 -->
+    <entry item="SP"/>    <!-- FRN 5 -->
+</uap>
 ```
 
 ---
@@ -66,7 +94,7 @@ Fixed-length data structure with a predetermined, constant length.
 
 **Example: Data Source Identifier (SAC/SIC)**
 ```xml
-<item id="010" frn="1">
+<item id="010">
     <fixed bytes="2">
         <field name="sac" bits="8"/>
         <field name="sic" bits="8"/>
@@ -76,7 +104,7 @@ Fixed-length data structure with a predetermined, constant length.
 
 **Example: Mode-3/A Code with spare bits**
 ```xml
-<item id="070" frn="5">
+<item id="070">
     <fixed bytes="2">
         <field name="v" bits="1"/>
         <field name="g" bits="1"/>
@@ -105,7 +133,7 @@ Contains one or more `<part>` elements, each with 7 data bits + 1 FX bit (for 1-
 
 **Example: Target Report Descriptor**
 ```xml
-<item id="020" frn="3">
+<item id="020">
     <extended bytes="1">
         <part index="0">
             <enum name="typ" bits="3">
@@ -140,16 +168,30 @@ Contains one or more `<part>` elements, each with 7 data bits + 1 FX bit (for 1-
 
 ### `<repetitive>`
 
-Repetitive data structure with a counter indicating the number of repetitions.
+Repetitive data structure with a counter indicating the number of repetitions, or FX-terminated repetitions when `counter="fx"`.
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
-| `bytes` | Yes | Length of each repetition in bytes |
-| `counter` | Yes | Size of the repetition counter in bits |
+| `bytes` | Yes | Length of each repetition in bytes (FX bit included for `counter="fx"`) |
+| `counter` | Yes | Width of the repetition counter in bits (1-64), or `"fx"` for FX-terminated repetitions |
+
+With `counter="fx"` there is no counter prefix: each repetition ends with an FX bit (1 = another repetition follows), so the element bits must sum to `bytes * 8 - 1`. At least one repetition must be present when encoding.
+
+**Example: FX-terminated repetitions**
+```xml
+<item id="050">
+    <repetitive bytes="2" counter="fx">
+        <field name="v" bits="1"/>
+        <field name="g" bits="1"/>
+        <field name="l" bits="1"/>
+        <field name="mode2" bits="12"/>
+    </repetitive>
+</item>
+```
 
 **Example: Mode S MB Data**
 ```xml
-<item id="250" frn="10">
+<item id="250">
     <repetitive bytes="8" counter="8">
         <field name="mb_data" bits="56"/>
         <field name="bds1" bits="4"/>
@@ -166,11 +208,19 @@ Explicit-length data structure where the first byte contains the length indicato
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
-| `bytes` | Yes | Minimum/base length in bytes |
+| `bytes` | No | Payload length in bytes, excluding the length byte |
+
+With `bytes` and elements, the payload has a fixed structure. With neither, the payload is opaque (asterix-specs' `explicit`, e.g. RE and SP fields): the item becomes `{ data: Vec<u8> }` and its length is read from the length byte at runtime (at most 254 payload bytes).
+
+```xml
+<item id="RE">
+    <explicit/>
+</item>
+```
 
 **Example: Special Purpose Field**
 ```xml
-<item id="SP" frn="27">
+<item id="SP">
     <explicit bytes="1">
         <field name="sp_data" bits="8"/>
     </explicit>
@@ -183,24 +233,24 @@ Explicit-length data structure where the first byte contains the length indicato
 
 Compound data structure combining multiple sub-items, each with its own presence indicator (SF - Subfield present bit).
 
-Contains one or more data structures (`fixed`, `explicit`, `extended`, or `repetitive`).
+Contains one or more data structures (`fixed`, `explicit`, `extended`, or `repetitive`). An empty `<spare/>` entry marks an unassigned FSPEC bit: it skips one presence-bit position without defining a sub-item (matching the `-` slot of asterix-specs).
+
+Each sub-item needs an `id` attribute, which names its generated code the way asterix-specs names compound sub-items: `id="SRL"` inside item 130 becomes struct `Item130Srl` and field `srl`. A missing `id` is an error.
 
 **Example: Radar Plot Characteristics**
 ```xml
-<item id="130" frn="7">
+<item id="130">
     <compound>
         <!-- SF1: SSR Plot Runlength -->
-        <fixed bytes="1">
+        <fixed id="sub1" bytes="1">
             <field name="srl" bits="8"/>
         </fixed>
 
-        <!-- SF2: Number of Received Replies -->
-        <fixed bytes="1">
-            <field name="srr" bits="8"/>
-        </fixed>
+        <!-- SF2: unassigned FSPEC bit -->
+        <spare/>
 
         <!-- SF3: Amplitude of Reply -->
-        <fixed bytes="1">
+        <fixed id="sub3" bytes="1">
             <field name="sam" bits="8"/>
         </fixed>
     </compound>
@@ -209,17 +259,17 @@ Contains one or more data structures (`fixed`, `explicit`, `extended`, or `repet
 
 **Example: Compound with mixed types**
 ```xml
-<item id="120" frn="20">
+<item id="120">
     <compound>
         <!-- Calculated Doppler Speed -->
-        <fixed bytes="2">
+        <fixed id="sub1" bytes="2">
             <field name="d" bits="1"/>
             <spare bits="5"/>
             <field name="cal" bits="10"/>
         </fixed>
 
         <!-- Raw Doppler Speed (repetitive) -->
-        <repetitive bytes="6" counter="8">
+        <repetitive id="sub2" bytes="6" counter="8">
             <field name="dop" bits="16"/>
             <field name="amb" bits="16"/>
             <field name="frq" bits="16"/>
@@ -240,11 +290,18 @@ A named data field representing a single piece of information.
 |-----------|----------|-------------|
 | `name` | Yes | Field identifier (used in generated code) |
 | `bits` | Yes | Field width in bits |
+| `type` | No | Value interpretation: `numeric` (default, unsigned), `signed` (two's complement), `icao` (ICAO 6-bit characters; `string` is a legacy alias), or `ascii` (plain 8-bit ASCII characters) |
+
+Numeric fields generate the smallest unsigned integer that holds `bits` (`u8`..`u64`), signed fields the matching `i8`..`i64`, sign-extended on decode.
+
+String fields (`icao`/`ascii`) generate a `String` struct field; trailing spaces are trimmed on decode and values are space-padded on encode.
 
 ```xml
 <field name="sac" bits="8"/>
 <field name="time_of_day" bits="24"/>
-<field name="aircraft_address" bits="24"/>
+<field name="x" bits="16" type="signed"/>
+<field name="callsign" bits="48" type="icao"/>
+<field name="designator" bits="56" type="ascii"/>
 ```
 
 ---
@@ -255,7 +312,7 @@ Reserved/padding bits that should be set to zero. Spare bits are not included in
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
-| `bits` | Yes | Number of spare bits |
+| `bits` | Yes* | Number of spare bits (*omitted only for an unassigned FSPEC slot directly inside `<compound>`) |
 
 ```xml
 <spare bits="4"/>
@@ -333,7 +390,7 @@ Here's a minimal but complete category definition showcasing various features:
 <category id="048">
 
     <!-- Fixed: Data Source Identifier -->
-    <item id="010" frn="1">
+    <item id="010">
         <fixed bytes="2">
             <field name="sac" bits="8"/>
             <field name="sic" bits="8"/>
@@ -341,7 +398,7 @@ Here's a minimal but complete category definition showcasing various features:
     </item>
 
     <!-- Fixed with enum and spare bits -->
-    <item id="070" frn="2">
+    <item id="070">
         <fixed bytes="2">
             <enum name="validity" bits="1">
                 <value name="VALID" value="0"/>
@@ -354,7 +411,7 @@ Here's a minimal but complete category definition showcasing various features:
     </item>
 
     <!-- Extended: Variable length with FX bits -->
-    <item id="020" frn="3">
+    <item id="020">
         <extended bytes="1">
             <part index="0">
                 <enum name="type" bits="3">
@@ -374,7 +431,7 @@ Here's a minimal but complete category definition showcasing various features:
     </item>
 
     <!-- Repetitive: List of items -->
-    <item id="250" frn="4">
+    <item id="250">
         <repetitive bytes="8" counter="8">
             <field name="data" bits="56"/>
             <field name="id" bits="8"/>
@@ -382,26 +439,36 @@ Here's a minimal but complete category definition showcasing various features:
     </item>
 
     <!-- Compound: Multiple optional sub-items -->
-    <item id="130" frn="5">
+    <item id="130">
         <compound>
-            <fixed bytes="1">
+            <fixed id="sub1" bytes="1">
                 <field name="sub1" bits="8"/>
             </fixed>
-            <fixed bytes="2">
+            <fixed id="sub2" bytes="2">
                 <field name="sub2" bits="16"/>
             </fixed>
-            <repetitive bytes="4" counter="8">
+            <repetitive id="sub3" bytes="4" counter="8">
                 <field name="sub3" bits="32"/>
             </repetitive>
         </compound>
     </item>
 
     <!-- Explicit: Length-prefixed data -->
-    <item id="SP" frn="6">
+    <item id="SP">
         <explicit bytes="1">
             <field name="special" bits="8"/>
         </explicit>
     </item>
+
+    <!-- UAP: FRN order of the items above -->
+    <uap>
+        <entry item="010"/>
+        <entry item="070"/>
+        <entry item="020"/>
+        <entry item="250"/>
+        <entry item="130"/>
+        <entry item="SP"/>
+    </uap>
 
 </category>
 ```
@@ -416,6 +483,7 @@ The DTD enforces the following rules:
 2. **Extended parts**: Each part must have bits totaling `(bytes × 8) - 1` to account for the FX bit
 3. **Unique field names**: Field names must be unique within their scope
 4. **Required attributes**: All required attributes must be present
+5. **UAP covers the items**: Every item appears in the `<uap>` exactly once, and every entry names a defined item
 5. **Valid nesting**: Elements must be nested according to the DTD structure
 
 ## Generated Rust Types
@@ -430,7 +498,7 @@ Each XML element maps to a specific Rust type:
 | `<extended>` | Struct with `partN` and `Option<PartN>` fields |
 | `<compound>` | Struct with `Option<SubN>` fields |
 | `<repetitive>` | Struct with `items: Vec<Element>` |
-| `<explicit>` | Struct with fields |
+| `<explicit>` | Struct with fields, or `{ data: Vec<u8> }` when opaque |
 | `<field>` | `u8`, `u16`, `u32`, or `u64` (based on bits) |
 | `<enum>` | `enum Name { Variant = N, Unknown(uN) }` |
 | `<epb>` | `Option<T>` wrapping the inner field |
