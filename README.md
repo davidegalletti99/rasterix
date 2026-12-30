@@ -349,6 +349,10 @@ The test suite includes:
 - **Roundtrip tests** (31): Verify `decode(encode(value)) == value` using real generated code
 - **Builder tests** (13): High-level API tests
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for release notes and migration guides.
+
 ## Contributing
 
 Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines.
