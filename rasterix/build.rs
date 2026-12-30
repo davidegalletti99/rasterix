@@ -21,6 +21,7 @@ fn main() {
         ("simple_fixed", "simple_fixed.xml"),
         ("multi_item_record", "multi_item_record.xml"),
         ("extended_multi_part", "extended_multi_part.xml"),
+        ("extended_single_part", "extended_single_part.xml"),
         ("enum_basic", "enum_basic.xml"),
         ("compound_simple", "compound_simple.xml"),
         ("repetitive_basic", "repetitive_basic.xml"),

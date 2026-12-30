@@ -866,6 +866,19 @@ fn roundtrip_extended_followed_by_another_item() {
 }
 
 #[test]
+fn extended_continuing_past_its_last_part_fails_to_decode() {
+    // FX = 1 after the last part the definition knows: what follows is part of
+    // the item, so reading on would take it for the next item.
+    let single = |bytes: [u8; 2]| extended_single_part::cat048::Item020::decode(&mut BitReader::new(Cursor::new(bytes)));
+    assert!(single([0x10, 0x10]).is_ok());
+    assert!(single([0x11, 0x10]).is_err());
+
+    let multi = |bytes: [u8; 4]| extended_multi_part::cat048::Item020::decode(&mut BitReader::new(Cursor::new(bytes)));
+    assert!(multi([0x11, 0x11, 0x10, 0x10]).is_ok());
+    assert!(multi([0x11, 0x11, 0x11, 0x10]).is_err());
+}
+
+#[test]
 fn roundtrip_extended_first_part_only() {
     use bench_record::cat062::*;
 

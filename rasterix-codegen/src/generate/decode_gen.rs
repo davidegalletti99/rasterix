@@ -155,6 +155,15 @@ fn extended_decode(name: &Ident, part_groups: &[IRPartGroup]) -> TokenStream {
     let mut decode_body = Vec::new();
     let mut item_fields = Vec::new();
 
+    // The FX bit after the last part must be clear. If it is set, the item goes
+    // on with parts the definition does not know, and what follows it cannot be
+    // located.
+    let final_fx = quote! {
+        if reader.read_bits(1)? != 0 {
+            return Err(DecodeError::InvalidData("extended item continues past its last known part"));
+        }
+    };
+
     let number_of_parts = part_groups.len();
     for (i, group) in part_groups.iter().enumerate() {
         let part_name = part_struct_name(name, group.index);
@@ -193,11 +202,8 @@ fn extended_decode(name: &Ident, part_groups: &[IRPartGroup]) -> TokenStream {
                     });
                 }
             } else {
-                // Single-part item: the encoder still terminates it with an
-                // FX bit, so it has to be consumed here.
-                decode_body.push(quote! {
-                    reader.read_bits(1)?;
-                });
+                // Single-part item: it still ends with an FX bit.
+                decode_body.push(final_fx.clone());
             }
         } else if i != number_of_parts - 1 {
             decode_body.push(quote! {
@@ -213,8 +219,7 @@ fn extended_decode(name: &Ident, part_groups: &[IRPartGroup]) -> TokenStream {
             decode_body.push(quote! {
                 let #field_name = if fx {
                     let part = #part_name::decode(reader)?;
-                    // Last part carries a terminating FX bit on the wire.
-                    reader.read_bits(1)?;
+                    #final_fx
                     Some(part)
                 } else {
                     None
