@@ -107,15 +107,15 @@ fn parses_repetitive_explicit_and_compound() {
     let basic = basic_of(fx);
     assert!(matches!(variation_of(&basic), Variation::Repetitive { kind: RepetitiveType::RepetitiveFx(_), .. }));
 
-    let basic = basic_of(r#"{"tag":"Explicit","contents":{"tag":"SpecialPurpose","contents":[]}}"#);
-    assert!(matches!(variation_of(&basic), Variation::Explicit(_)));
+    let basic = basic_of(r#"{"tag":"Explicit","contents":{"byteSize":1,"type":{"tag":"SpecialPurpose","contents":[]}}}"#);
+    assert!(matches!(variation_of(&basic), Variation::Explicit { byte_size: 1 }));
 
     let compound = format!(
-        r#"{{"tag":"Compound","contents":[{},null]}}"#,
+        r#"{{"tag":"Compound","contents":{{"fspecByteSize":null,"items":[{},null]}}}}"#,
         non_spare("SRL", r#"{"tag":"Element","contents":{"bitSize":8,"rule":{"tag":"ContextFree","contents":{"tag":"ContentRaw","contents":[]}}}}"#)
     );
     let basic = basic_of(&compound);
-    let Variation::Compound(subs) = variation_of(&basic) else { panic!("not compound") };
+    let Variation::Compound { fspec_byte_size: None, items: subs } = variation_of(&basic) else { panic!("not compound") };
     assert!(matches!(&subs[..], [Some(srl), None] if srl.name == "SRL"));
 }
 

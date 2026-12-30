@@ -220,6 +220,9 @@ fn layout(path: &str, variation: &Variation) -> Result<IRLayout, CodegenError> {
             let elements = simple_elements(path, variation)?;
             let bits = bit_count(&elements);
             match kind {
+                RepetitiveType::RepetitiveRegular { byte_size } if !(1..=8).contains(byte_size) => {
+                    return Err(unsupported(path, &format!("a {byte_size}-byte repetition counter")));
+                }
                 RepetitiveType::RepetitiveRegular { byte_size } => IRLayout::Repetitive {
                     bytes: whole_bytes(path, bits)?,
                     counter_bits: Some(8 * byte_size),
@@ -234,11 +237,17 @@ fn layout(path: &str, variation: &Variation) -> Result<IRLayout, CodegenError> {
             }
         }
 
-        Variation::Explicit(_) => IRLayout::OpaqueExplicit,
+        Variation::Explicit { byte_size: 1 } => IRLayout::OpaqueExplicit,
+        Variation::Explicit { byte_size } => {
+            return Err(unsupported(path, &format!("an explicit item with a {byte_size}-byte length")));
+        }
 
-        Variation::Compound(subs) => {
+        Variation::Compound { fspec_byte_size: Some(_), .. } => {
+            return Err(unsupported(path, "a compound with a fixed-size FSPEC"));
+        }
+        Variation::Compound { fspec_byte_size: None, items } => {
             let mut sub_items = Vec::new();
-            for (i, sub) in subs.iter().enumerate() {
+            for (i, sub) in items.iter().enumerate() {
                 // None is an unassigned FSPEC slot.
                 let Some(sub) = sub else { continue };
                 let sub_path = format!("{path}/{}", sub.name);
@@ -485,6 +494,18 @@ mod tests {
     }
 
     #[test]
+    fn repetitive_counter_wider_than_64_bits_is_unsupported() {
+        for byte_size in [0, 9] {
+            let rep = Variation::Repetitive {
+                kind: RepetitiveType::RepetitiveRegular { byte_size },
+                variation: Box::new(raw_element(8)),
+            };
+            let (path, _) = unsupported_feature(category(vec![top("070", rep)]));
+            assert_eq!(path, "I048/070");
+        }
+    }
+
+    #[test]
     fn fx_repetitive_of_an_element_has_one_value_field() {
         let rep = Variation::Repetitive { kind: RepetitiveType::RepetitiveFx([]), variation: Box::new(raw_element(7)) };
 
@@ -494,16 +515,30 @@ mod tests {
 
     #[test]
     fn explicit_is_opaque() {
-        assert!(matches!(layout_of(Variation::Explicit(serde::de::IgnoredAny)), IRLayout::OpaqueExplicit));
+        assert!(matches!(layout_of(Variation::Explicit { byte_size: 1 }), IRLayout::OpaqueExplicit));
     }
 
     #[test]
     fn compound_sub_items_keep_their_fspec_position_and_name() {
         let subs = vec![Some(top("SRL", raw_element(8))), None, Some(top("SAM", raw_element(8)))];
 
-        let IRLayout::Compound { sub_items } = layout_of(Variation::Compound(subs)) else { panic!("not compound") };
+        let IRLayout::Compound { sub_items } = layout_of(Variation::Compound { fspec_byte_size: None, items: subs }) else { panic!("not compound") };
         let slots: Vec<(usize, &str)> = sub_items.iter().map(|s| (s.index, s.name.as_str())).collect();
         assert_eq!(slots, [(1, "SRL"), (3, "SAM")]);
+    }
+
+    #[test]
+    fn explicit_with_a_wide_length_is_unsupported() {
+        let (path, _) = unsupported_feature(category(vec![top("RE", Variation::Explicit { byte_size: 2 })]));
+        assert_eq!(path, "I048/RE");
+    }
+
+    #[test]
+    fn compound_with_a_fixed_size_fspec_is_unsupported() {
+        // Its FSPEC has no FX bits, so sub-items would land on the wrong bits.
+        let compound = Variation::Compound { fspec_byte_size: Some(1), items: vec![Some(top("SRL", raw_element(8)))] };
+        let (path, _) = unsupported_feature(category(vec![top("130", compound)]));
+        assert_eq!(path, "I048/130");
     }
 
     #[test]

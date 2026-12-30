@@ -1944,7 +1944,7 @@
                                         },
                                         "tag": "ContextFree"
                                     },
-                                    "title": "X-Component"
+                                    "title": "Y-Component"
                                 },
                                 "tag": "Item"
                             }
@@ -4355,250 +4355,253 @@
                 "name": "120",
                 "rule": {
                     "contents": {
-                        "contents": [
-                            {
-                                "documentation": {
-                                    "definition": null,
-                                    "description": null,
-                                    "remark": null
-                                },
-                                "name": "CAL",
-                                "rule": {
-                                    "contents": {
-                                        "contents": [
-                                            {
-                                                "contents": {
-                                                    "documentation": {
-                                                        "definition": null,
-                                                        "description": null,
-                                                        "remark": null
-                                                    },
-                                                    "name": "D",
-                                                    "rule": {
-                                                        "contents": {
-                                                            "contents": {
-                                                                "bitSize": 1,
-                                                                "rule": {
-                                                                    "contents": {
-                                                                        "contents": [
-                                                                            [
-                                                                                0,
-                                                                                "Doppler speed is valid"
-                                                                            ],
-                                                                            [
-                                                                                1,
-                                                                                "Doppler speed is doubtful"
-                                                                            ]
-                                                                        ],
-                                                                        "tag": "ContentTable"
-                                                                    },
-                                                                    "tag": "ContextFree"
-                                                                }
-                                                            },
-                                                            "tag": "Element"
+                        "contents": {
+                            "fspecByteSize": null,
+                            "items": [
+                                {
+                                    "documentation": {
+                                        "definition": null,
+                                        "description": null,
+                                        "remark": null
+                                    },
+                                    "name": "CAL",
+                                    "rule": {
+                                        "contents": {
+                                            "contents": [
+                                                {
+                                                    "contents": {
+                                                        "documentation": {
+                                                            "definition": null,
+                                                            "description": null,
+                                                            "remark": null
                                                         },
-                                                        "tag": "ContextFree"
-                                                    },
-                                                    "title": ""
-                                                },
-                                                "tag": "Item"
-                                            },
-                                            {
-                                                "contents": 5,
-                                                "tag": "Spare"
-                                            },
-                                            {
-                                                "contents": {
-                                                    "documentation": {
-                                                        "definition": null,
-                                                        "description": null,
-                                                        "remark": null
-                                                    },
-                                                    "name": "CAL",
-                                                    "rule": {
-                                                        "contents": {
+                                                        "name": "D",
+                                                        "rule": {
                                                             "contents": {
-                                                                "bitSize": 10,
+                                                                "contents": {
+                                                                    "bitSize": 1,
+                                                                    "rule": {
+                                                                        "contents": {
+                                                                            "contents": [
+                                                                                [
+                                                                                    0,
+                                                                                    "Doppler speed is valid"
+                                                                                ],
+                                                                                [
+                                                                                    1,
+                                                                                    "Doppler speed is doubtful"
+                                                                                ]
+                                                                            ],
+                                                                            "tag": "ContentTable"
+                                                                        },
+                                                                        "tag": "ContextFree"
+                                                                    }
+                                                                },
+                                                                "tag": "Element"
+                                                            },
+                                                            "tag": "ContextFree"
+                                                        },
+                                                        "title": ""
+                                                    },
+                                                    "tag": "Item"
+                                                },
+                                                {
+                                                    "contents": 5,
+                                                    "tag": "Spare"
+                                                },
+                                                {
+                                                    "contents": {
+                                                        "documentation": {
+                                                            "definition": null,
+                                                            "description": null,
+                                                            "remark": null
+                                                        },
+                                                        "name": "CAL",
+                                                        "rule": {
+                                                            "contents": {
+                                                                "contents": {
+                                                                    "bitSize": 10,
+                                                                    "rule": {
+                                                                        "contents": {
+                                                                            "contents": {
+                                                                                "constraints": [],
+                                                                                "lsb": {
+                                                                                    "contents": 1,
+                                                                                    "tag": "NumInt"
+                                                                                },
+                                                                                "signedness": {
+                                                                                    "contents": [],
+                                                                                    "tag": "Signed"
+                                                                                },
+                                                                                "unit": "m/s"
+                                                                            },
+                                                                            "tag": "ContentQuantity"
+                                                                        },
+                                                                        "tag": "ContextFree"
+                                                                    }
+                                                                },
+                                                                "tag": "Element"
+                                                            },
+                                                            "tag": "ContextFree"
+                                                        },
+                                                        "title": "Calculated Doppler Speed, Coded in Two's Complement"
+                                                    },
+                                                    "tag": "Item"
+                                                }
+                                            ],
+                                            "tag": "Group"
+                                        },
+                                        "tag": "ContextFree"
+                                    },
+                                    "title": "Calculated Doppler Speed"
+                                },
+                                {
+                                    "documentation": {
+                                        "definition": null,
+                                        "description": null,
+                                        "remark": null
+                                    },
+                                    "name": "RDS",
+                                    "rule": {
+                                        "contents": {
+                                            "contents": {
+                                                "type": {
+                                                    "contents": {
+                                                        "byteSize": 1
+                                                    },
+                                                    "tag": "RepetitiveRegular"
+                                                },
+                                                "variation": {
+                                                    "contents": [
+                                                        {
+                                                            "contents": {
+                                                                "documentation": {
+                                                                    "definition": null,
+                                                                    "description": null,
+                                                                    "remark": null
+                                                                },
+                                                                "name": "DOP",
                                                                 "rule": {
                                                                     "contents": {
                                                                         "contents": {
-                                                                            "constraints": [],
-                                                                            "lsb": {
-                                                                                "contents": 1,
-                                                                                "tag": "NumInt"
-                                                                            },
-                                                                            "signedness": {
-                                                                                "contents": [],
-                                                                                "tag": "Signed"
-                                                                            },
-                                                                            "unit": "m/s"
+                                                                            "bitSize": 16,
+                                                                            "rule": {
+                                                                                "contents": {
+                                                                                    "contents": {
+                                                                                        "constraints": [],
+                                                                                        "lsb": {
+                                                                                            "contents": 1,
+                                                                                            "tag": "NumInt"
+                                                                                        },
+                                                                                        "signedness": {
+                                                                                            "contents": [],
+                                                                                            "tag": "Unsigned"
+                                                                                        },
+                                                                                        "unit": "m/s"
+                                                                                    },
+                                                                                    "tag": "ContentQuantity"
+                                                                                },
+                                                                                "tag": "ContextFree"
+                                                                            }
                                                                         },
-                                                                        "tag": "ContentQuantity"
+                                                                        "tag": "Element"
                                                                     },
                                                                     "tag": "ContextFree"
-                                                                }
+                                                                },
+                                                                "title": "Doppler Speed"
                                                             },
-                                                            "tag": "Element"
+                                                            "tag": "Item"
                                                         },
-                                                        "tag": "ContextFree"
-                                                    },
-                                                    "title": "Calculated Doppler Speed, Coded in Two's Complement"
-                                                },
-                                                "tag": "Item"
-                                            }
-                                        ],
-                                        "tag": "Group"
-                                    },
-                                    "tag": "ContextFree"
-                                },
-                                "title": "Calculated Doppler Speed"
-                            },
-                            {
-                                "documentation": {
-                                    "definition": null,
-                                    "description": null,
-                                    "remark": null
-                                },
-                                "name": "RDS",
-                                "rule": {
-                                    "contents": {
-                                        "contents": {
-                                            "type": {
-                                                "contents": {
-                                                    "byteSize": 1
-                                                },
-                                                "tag": "RepetitiveRegular"
+                                                        {
+                                                            "contents": {
+                                                                "documentation": {
+                                                                    "definition": null,
+                                                                    "description": null,
+                                                                    "remark": null
+                                                                },
+                                                                "name": "AMB",
+                                                                "rule": {
+                                                                    "contents": {
+                                                                        "contents": {
+                                                                            "bitSize": 16,
+                                                                            "rule": {
+                                                                                "contents": {
+                                                                                    "contents": {
+                                                                                        "constraints": [],
+                                                                                        "lsb": {
+                                                                                            "contents": 1,
+                                                                                            "tag": "NumInt"
+                                                                                        },
+                                                                                        "signedness": {
+                                                                                            "contents": [],
+                                                                                            "tag": "Unsigned"
+                                                                                        },
+                                                                                        "unit": "m/s"
+                                                                                    },
+                                                                                    "tag": "ContentQuantity"
+                                                                                },
+                                                                                "tag": "ContextFree"
+                                                                            }
+                                                                        },
+                                                                        "tag": "Element"
+                                                                    },
+                                                                    "tag": "ContextFree"
+                                                                },
+                                                                "title": "Ambiguity Range"
+                                                            },
+                                                            "tag": "Item"
+                                                        },
+                                                        {
+                                                            "contents": {
+                                                                "documentation": {
+                                                                    "definition": null,
+                                                                    "description": null,
+                                                                    "remark": null
+                                                                },
+                                                                "name": "FRQ",
+                                                                "rule": {
+                                                                    "contents": {
+                                                                        "contents": {
+                                                                            "bitSize": 16,
+                                                                            "rule": {
+                                                                                "contents": {
+                                                                                    "contents": {
+                                                                                        "constraints": [],
+                                                                                        "lsb": {
+                                                                                            "contents": 1,
+                                                                                            "tag": "NumInt"
+                                                                                        },
+                                                                                        "signedness": {
+                                                                                            "contents": [],
+                                                                                            "tag": "Unsigned"
+                                                                                        },
+                                                                                        "unit": "MHz"
+                                                                                    },
+                                                                                    "tag": "ContentQuantity"
+                                                                                },
+                                                                                "tag": "ContextFree"
+                                                                            }
+                                                                        },
+                                                                        "tag": "Element"
+                                                                    },
+                                                                    "tag": "ContextFree"
+                                                                },
+                                                                "title": "Transmitter Frequency"
+                                                            },
+                                                            "tag": "Item"
+                                                        }
+                                                    ],
+                                                    "tag": "Group"
+                                                }
                                             },
-                                            "variation": {
-                                                "contents": [
-                                                    {
-                                                        "contents": {
-                                                            "documentation": {
-                                                                "definition": null,
-                                                                "description": null,
-                                                                "remark": null
-                                                            },
-                                                            "name": "DOP",
-                                                            "rule": {
-                                                                "contents": {
-                                                                    "contents": {
-                                                                        "bitSize": 16,
-                                                                        "rule": {
-                                                                            "contents": {
-                                                                                "contents": {
-                                                                                    "constraints": [],
-                                                                                    "lsb": {
-                                                                                        "contents": 1,
-                                                                                        "tag": "NumInt"
-                                                                                    },
-                                                                                    "signedness": {
-                                                                                        "contents": [],
-                                                                                        "tag": "Unsigned"
-                                                                                    },
-                                                                                    "unit": "m/s"
-                                                                                },
-                                                                                "tag": "ContentQuantity"
-                                                                            },
-                                                                            "tag": "ContextFree"
-                                                                        }
-                                                                    },
-                                                                    "tag": "Element"
-                                                                },
-                                                                "tag": "ContextFree"
-                                                            },
-                                                            "title": "Doppler Speed"
-                                                        },
-                                                        "tag": "Item"
-                                                    },
-                                                    {
-                                                        "contents": {
-                                                            "documentation": {
-                                                                "definition": null,
-                                                                "description": null,
-                                                                "remark": null
-                                                            },
-                                                            "name": "AMB",
-                                                            "rule": {
-                                                                "contents": {
-                                                                    "contents": {
-                                                                        "bitSize": 16,
-                                                                        "rule": {
-                                                                            "contents": {
-                                                                                "contents": {
-                                                                                    "constraints": [],
-                                                                                    "lsb": {
-                                                                                        "contents": 1,
-                                                                                        "tag": "NumInt"
-                                                                                    },
-                                                                                    "signedness": {
-                                                                                        "contents": [],
-                                                                                        "tag": "Unsigned"
-                                                                                    },
-                                                                                    "unit": "m/s"
-                                                                                },
-                                                                                "tag": "ContentQuantity"
-                                                                            },
-                                                                            "tag": "ContextFree"
-                                                                        }
-                                                                    },
-                                                                    "tag": "Element"
-                                                                },
-                                                                "tag": "ContextFree"
-                                                            },
-                                                            "title": "Ambiguity Range"
-                                                        },
-                                                        "tag": "Item"
-                                                    },
-                                                    {
-                                                        "contents": {
-                                                            "documentation": {
-                                                                "definition": null,
-                                                                "description": null,
-                                                                "remark": null
-                                                            },
-                                                            "name": "FRQ",
-                                                            "rule": {
-                                                                "contents": {
-                                                                    "contents": {
-                                                                        "bitSize": 16,
-                                                                        "rule": {
-                                                                            "contents": {
-                                                                                "contents": {
-                                                                                    "constraints": [],
-                                                                                    "lsb": {
-                                                                                        "contents": 1,
-                                                                                        "tag": "NumInt"
-                                                                                    },
-                                                                                    "signedness": {
-                                                                                        "contents": [],
-                                                                                        "tag": "Unsigned"
-                                                                                    },
-                                                                                    "unit": "MHz"
-                                                                                },
-                                                                                "tag": "ContentQuantity"
-                                                                            },
-                                                                            "tag": "ContextFree"
-                                                                        }
-                                                                    },
-                                                                    "tag": "Element"
-                                                                },
-                                                                "tag": "ContextFree"
-                                                            },
-                                                            "title": "Transmitter Frequency"
-                                                        },
-                                                        "tag": "Item"
-                                                    }
-                                                ],
-                                                "tag": "Group"
-                                            }
+                                            "tag": "Repetitive"
                                         },
-                                        "tag": "Repetitive"
+                                        "tag": "ContextFree"
                                     },
-                                    "tag": "ContextFree"
-                                },
-                                "title": "Raw Doppler Speed"
-                            }
-                        ],
+                                    "title": "Raw Doppler Speed"
+                                }
+                            ]
+                        },
                         "tag": "Compound"
                     },
                     "tag": "ContextFree"
@@ -4614,303 +4617,306 @@
                 "name": "130",
                 "rule": {
                     "contents": {
-                        "contents": [
-                            {
-                                "documentation": {
-                                    "definition": null,
-                                    "description": "SSR plot runlength, expressed as a positive binary value.\n",
-                                    "remark": null
-                                },
-                                "name": "SRL",
-                                "rule": {
-                                    "contents": {
+                        "contents": {
+                            "fspecByteSize": null,
+                            "items": [
+                                {
+                                    "documentation": {
+                                        "definition": null,
+                                        "description": "SSR plot runlength, expressed as a positive binary value.\n",
+                                        "remark": null
+                                    },
+                                    "name": "SRL",
+                                    "rule": {
                                         "contents": {
-                                            "bitSize": 8,
-                                            "rule": {
-                                                "contents": {
+                                            "contents": {
+                                                "bitSize": 8,
+                                                "rule": {
                                                     "contents": {
-                                                        "constraints": [],
-                                                        "lsb": {
-                                                            "contents": {
-                                                                "denominator": {
-                                                                    "contents": {
-                                                                        "base": 2,
-                                                                        "exponent": 13
+                                                        "contents": {
+                                                            "constraints": [],
+                                                            "lsb": {
+                                                                "contents": {
+                                                                    "denominator": {
+                                                                        "contents": {
+                                                                            "base": 2,
+                                                                            "exponent": 13
+                                                                        },
+                                                                        "tag": "NumPow"
                                                                     },
-                                                                    "tag": "NumPow"
+                                                                    "numerator": {
+                                                                        "contents": 360,
+                                                                        "tag": "NumInt"
+                                                                    }
                                                                 },
-                                                                "numerator": {
-                                                                    "contents": 360,
-                                                                    "tag": "NumInt"
-                                                                }
+                                                                "tag": "NumDiv"
                                                             },
-                                                            "tag": "NumDiv"
+                                                            "signedness": {
+                                                                "contents": [],
+                                                                "tag": "Unsigned"
+                                                            },
+                                                            "unit": "°"
                                                         },
-                                                        "signedness": {
-                                                            "contents": [],
-                                                            "tag": "Unsigned"
-                                                        },
-                                                        "unit": "°"
+                                                        "tag": "ContentQuantity"
                                                     },
-                                                    "tag": "ContentQuantity"
-                                                },
-                                                "tag": "ContextFree"
-                                            }
+                                                    "tag": "ContextFree"
+                                                }
+                                            },
+                                            "tag": "Element"
                                         },
-                                        "tag": "Element"
+                                        "tag": "ContextFree"
                                     },
-                                    "tag": "ContextFree"
+                                    "title": "SSR Plot Runlength"
                                 },
-                                "title": "SSR Plot Runlength"
-                            },
-                            {
-                                "documentation": {
-                                    "definition": null,
-                                    "description": "Number of Received Replies for (M)SSR\n",
-                                    "remark": null
-                                },
-                                "name": "SRR",
-                                "rule": {
-                                    "contents": {
-                                        "contents": {
-                                            "bitSize": 8,
-                                            "rule": {
-                                                "contents": {
-                                                    "contents": {
-                                                        "constraints": [],
-                                                        "signedness": {
-                                                            "contents": [],
-                                                            "tag": "Unsigned"
-                                                        }
-                                                    },
-                                                    "tag": "ContentInteger"
-                                                },
-                                                "tag": "ContextFree"
-                                            }
-                                        },
-                                        "tag": "Element"
+                                {
+                                    "documentation": {
+                                        "definition": null,
+                                        "description": "Number of Received Replies for (M)SSR\n",
+                                        "remark": null
                                     },
-                                    "tag": "ContextFree"
-                                },
-                                "title": "Number of Received Replies for (M)SSR"
-                            },
-                            {
-                                "documentation": {
-                                    "definition": null,
-                                    "description": "Amplitude of (M)SSR Reply\n",
-                                    "remark": null
-                                },
-                                "name": "SAM",
-                                "rule": {
-                                    "contents": {
+                                    "name": "SRR",
+                                    "rule": {
                                         "contents": {
-                                            "bitSize": 8,
-                                            "rule": {
-                                                "contents": {
+                                            "contents": {
+                                                "bitSize": 8,
+                                                "rule": {
                                                     "contents": {
-                                                        "constraints": [],
-                                                        "lsb": {
-                                                            "contents": 1,
-                                                            "tag": "NumInt"
+                                                        "contents": {
+                                                            "constraints": [],
+                                                            "signedness": {
+                                                                "contents": [],
+                                                                "tag": "Unsigned"
+                                                            }
                                                         },
-                                                        "signedness": {
-                                                            "contents": [],
-                                                            "tag": "Signed"
-                                                        },
-                                                        "unit": "dBm"
+                                                        "tag": "ContentInteger"
                                                     },
-                                                    "tag": "ContentQuantity"
-                                                },
-                                                "tag": "ContextFree"
-                                            }
+                                                    "tag": "ContextFree"
+                                                }
+                                            },
+                                            "tag": "Element"
                                         },
-                                        "tag": "Element"
+                                        "tag": "ContextFree"
                                     },
-                                    "tag": "ContextFree"
+                                    "title": "Number of Received Replies for (M)SSR"
                                 },
-                                "title": "Amplitude of (M)SSR Reply"
-                            },
-                            {
-                                "documentation": {
-                                    "definition": null,
-                                    "description": "Primary Plot Runlength, expressed as positive binary value\n",
-                                    "remark": null
-                                },
-                                "name": "PRL",
-                                "rule": {
-                                    "contents": {
+                                {
+                                    "documentation": {
+                                        "definition": null,
+                                        "description": "Amplitude of (M)SSR Reply\n",
+                                        "remark": null
+                                    },
+                                    "name": "SAM",
+                                    "rule": {
                                         "contents": {
-                                            "bitSize": 8,
-                                            "rule": {
-                                                "contents": {
+                                            "contents": {
+                                                "bitSize": 8,
+                                                "rule": {
                                                     "contents": {
-                                                        "constraints": [],
-                                                        "lsb": {
-                                                            "contents": {
-                                                                "denominator": {
-                                                                    "contents": {
-                                                                        "base": 2,
-                                                                        "exponent": 13
+                                                        "contents": {
+                                                            "constraints": [],
+                                                            "lsb": {
+                                                                "contents": 1,
+                                                                "tag": "NumInt"
+                                                            },
+                                                            "signedness": {
+                                                                "contents": [],
+                                                                "tag": "Signed"
+                                                            },
+                                                            "unit": "dBm"
+                                                        },
+                                                        "tag": "ContentQuantity"
+                                                    },
+                                                    "tag": "ContextFree"
+                                                }
+                                            },
+                                            "tag": "Element"
+                                        },
+                                        "tag": "ContextFree"
+                                    },
+                                    "title": "Amplitude of (M)SSR Reply"
+                                },
+                                {
+                                    "documentation": {
+                                        "definition": null,
+                                        "description": "Primary Plot Runlength, expressed as positive binary value\n",
+                                        "remark": null
+                                    },
+                                    "name": "PRL",
+                                    "rule": {
+                                        "contents": {
+                                            "contents": {
+                                                "bitSize": 8,
+                                                "rule": {
+                                                    "contents": {
+                                                        "contents": {
+                                                            "constraints": [],
+                                                            "lsb": {
+                                                                "contents": {
+                                                                    "denominator": {
+                                                                        "contents": {
+                                                                            "base": 2,
+                                                                            "exponent": 13
+                                                                        },
+                                                                        "tag": "NumPow"
                                                                     },
-                                                                    "tag": "NumPow"
+                                                                    "numerator": {
+                                                                        "contents": 360,
+                                                                        "tag": "NumInt"
+                                                                    }
                                                                 },
-                                                                "numerator": {
-                                                                    "contents": 360,
-                                                                    "tag": "NumInt"
-                                                                }
+                                                                "tag": "NumDiv"
                                                             },
-                                                            "tag": "NumDiv"
+                                                            "signedness": {
+                                                                "contents": [],
+                                                                "tag": "Unsigned"
+                                                            },
+                                                            "unit": "°"
                                                         },
-                                                        "signedness": {
-                                                            "contents": [],
-                                                            "tag": "Unsigned"
-                                                        },
-                                                        "unit": "°"
+                                                        "tag": "ContentQuantity"
                                                     },
-                                                    "tag": "ContentQuantity"
-                                                },
-                                                "tag": "ContextFree"
-                                            }
+                                                    "tag": "ContextFree"
+                                                }
+                                            },
+                                            "tag": "Element"
                                         },
-                                        "tag": "Element"
+                                        "tag": "ContextFree"
                                     },
-                                    "tag": "ContextFree"
+                                    "title": "Primary Plot Runlength"
                                 },
-                                "title": "Primary Plot Runlength"
-                            },
-                            {
-                                "documentation": {
-                                    "definition": null,
-                                    "description": "Amplitude of Primary Plot\n",
-                                    "remark": null
-                                },
-                                "name": "PAM",
-                                "rule": {
-                                    "contents": {
+                                {
+                                    "documentation": {
+                                        "definition": null,
+                                        "description": "Amplitude of Primary Plot\n",
+                                        "remark": null
+                                    },
+                                    "name": "PAM",
+                                    "rule": {
                                         "contents": {
-                                            "bitSize": 8,
-                                            "rule": {
-                                                "contents": {
+                                            "contents": {
+                                                "bitSize": 8,
+                                                "rule": {
                                                     "contents": {
-                                                        "constraints": [],
-                                                        "lsb": {
-                                                            "contents": 1,
-                                                            "tag": "NumInt"
+                                                        "contents": {
+                                                            "constraints": [],
+                                                            "lsb": {
+                                                                "contents": 1,
+                                                                "tag": "NumInt"
+                                                            },
+                                                            "signedness": {
+                                                                "contents": [],
+                                                                "tag": "Signed"
+                                                            },
+                                                            "unit": "dBm"
                                                         },
-                                                        "signedness": {
-                                                            "contents": [],
-                                                            "tag": "Signed"
-                                                        },
-                                                        "unit": "dBm"
+                                                        "tag": "ContentQuantity"
                                                     },
-                                                    "tag": "ContentQuantity"
-                                                },
-                                                "tag": "ContextFree"
-                                            }
+                                                    "tag": "ContextFree"
+                                                }
+                                            },
+                                            "tag": "Element"
                                         },
-                                        "tag": "Element"
+                                        "tag": "ContextFree"
                                     },
-                                    "tag": "ContextFree"
+                                    "title": "Amplitude of Primary Plot"
                                 },
-                                "title": "Amplitude of Primary Plot"
-                            },
-                            {
-                                "documentation": {
-                                    "definition": null,
-                                    "description": "Range (PSR-SSR)\n",
-                                    "remark": null
-                                },
-                                "name": "RPD",
-                                "rule": {
-                                    "contents": {
+                                {
+                                    "documentation": {
+                                        "definition": null,
+                                        "description": "Range (PSR-SSR)\n",
+                                        "remark": null
+                                    },
+                                    "name": "RPD",
+                                    "rule": {
                                         "contents": {
-                                            "bitSize": 8,
-                                            "rule": {
-                                                "contents": {
+                                            "contents": {
+                                                "bitSize": 8,
+                                                "rule": {
                                                     "contents": {
-                                                        "constraints": [],
-                                                        "lsb": {
-                                                            "contents": {
-                                                                "denominator": {
-                                                                    "contents": {
-                                                                        "base": 2,
-                                                                        "exponent": 8
+                                                        "contents": {
+                                                            "constraints": [],
+                                                            "lsb": {
+                                                                "contents": {
+                                                                    "denominator": {
+                                                                        "contents": {
+                                                                            "base": 2,
+                                                                            "exponent": 8
+                                                                        },
+                                                                        "tag": "NumPow"
                                                                     },
-                                                                    "tag": "NumPow"
+                                                                    "numerator": {
+                                                                        "contents": 1,
+                                                                        "tag": "NumInt"
+                                                                    }
                                                                 },
-                                                                "numerator": {
-                                                                    "contents": 1,
-                                                                    "tag": "NumInt"
-                                                                }
+                                                                "tag": "NumDiv"
                                                             },
-                                                            "tag": "NumDiv"
+                                                            "signedness": {
+                                                                "contents": [],
+                                                                "tag": "Signed"
+                                                            },
+                                                            "unit": "NM"
                                                         },
-                                                        "signedness": {
-                                                            "contents": [],
-                                                            "tag": "Signed"
-                                                        },
-                                                        "unit": "NM"
+                                                        "tag": "ContentQuantity"
                                                     },
-                                                    "tag": "ContentQuantity"
-                                                },
-                                                "tag": "ContextFree"
-                                            }
+                                                    "tag": "ContextFree"
+                                                }
+                                            },
+                                            "tag": "Element"
                                         },
-                                        "tag": "Element"
+                                        "tag": "ContextFree"
                                     },
-                                    "tag": "ContextFree"
+                                    "title": "Difference in Range Between PSR and SSR Plot"
                                 },
-                                "title": "Difference in Range Between PSR and SSR Plot"
-                            },
-                            {
-                                "documentation": {
-                                    "definition": null,
-                                    "description": "Azimuth (PSR-SSR)\n",
-                                    "remark": null
-                                },
-                                "name": "APD",
-                                "rule": {
-                                    "contents": {
+                                {
+                                    "documentation": {
+                                        "definition": null,
+                                        "description": "Azimuth (PSR-SSR)\n",
+                                        "remark": null
+                                    },
+                                    "name": "APD",
+                                    "rule": {
                                         "contents": {
-                                            "bitSize": 8,
-                                            "rule": {
-                                                "contents": {
+                                            "contents": {
+                                                "bitSize": 8,
+                                                "rule": {
                                                     "contents": {
-                                                        "constraints": [],
-                                                        "lsb": {
-                                                            "contents": {
-                                                                "denominator": {
-                                                                    "contents": {
-                                                                        "base": 2,
-                                                                        "exponent": 14
+                                                        "contents": {
+                                                            "constraints": [],
+                                                            "lsb": {
+                                                                "contents": {
+                                                                    "denominator": {
+                                                                        "contents": {
+                                                                            "base": 2,
+                                                                            "exponent": 14
+                                                                        },
+                                                                        "tag": "NumPow"
                                                                     },
-                                                                    "tag": "NumPow"
+                                                                    "numerator": {
+                                                                        "contents": 360,
+                                                                        "tag": "NumInt"
+                                                                    }
                                                                 },
-                                                                "numerator": {
-                                                                    "contents": 360,
-                                                                    "tag": "NumInt"
-                                                                }
+                                                                "tag": "NumDiv"
                                                             },
-                                                            "tag": "NumDiv"
+                                                            "signedness": {
+                                                                "contents": [],
+                                                                "tag": "Signed"
+                                                            },
+                                                            "unit": "°"
                                                         },
-                                                        "signedness": {
-                                                            "contents": [],
-                                                            "tag": "Signed"
-                                                        },
-                                                        "unit": "°"
+                                                        "tag": "ContentQuantity"
                                                     },
-                                                    "tag": "ContentQuantity"
-                                                },
-                                                "tag": "ContextFree"
-                                            }
+                                                    "tag": "ContextFree"
+                                                }
+                                            },
+                                            "tag": "Element"
                                         },
-                                        "tag": "Element"
+                                        "tag": "ContextFree"
                                     },
-                                    "tag": "ContextFree"
-                                },
-                                "title": "Difference in Azimuth Between PSR and SSR Plot"
-                            }
-                        ],
+                                    "title": "Difference in Azimuth Between PSR and SSR Plot"
+                                }
+                            ]
+                        },
                         "tag": "Compound"
                     },
                     "tag": "ContextFree"
@@ -6265,8 +6271,11 @@
                 "rule": {
                     "contents": {
                         "contents": {
-                            "contents": [],
-                            "tag": "ReservedExpansion"
+                            "byteSize": 1,
+                            "type": {
+                                "contents": [],
+                                "tag": "ReservedExpansion"
+                            }
                         },
                         "tag": "Explicit"
                     },
@@ -6284,8 +6293,11 @@
                 "rule": {
                     "contents": {
                         "contents": {
-                            "contents": [],
-                            "tag": "SpecialPurpose"
+                            "byteSize": 1,
+                            "type": {
+                                "contents": [],
+                                "tag": "SpecialPurpose"
+                            }
                         },
                         "tag": "Explicit"
                     },

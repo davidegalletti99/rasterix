@@ -67,10 +67,21 @@ pub enum Variation {
         kind: RepetitiveType,
         variation: Box<Variation>,
     },
-    /// Reserved expansion, special purpose or plain explicit; always opaque.
-    Explicit(IgnoredAny),
-    /// `None` marks an unassigned FSPEC slot.
-    Compound(Vec<Option<NonSpare>>),
+    /// Reserved expansion, special purpose or plain explicit; always opaque,
+    /// so its `type` is ignored.
+    Explicit {
+        /// Size of the LEN field.
+        #[serde(rename = "byteSize")]
+        byte_size: usize,
+    },
+    Compound {
+        /// Size of a fixed FSPEC without FX bits; `None` is the regular,
+        /// FX-extended one.
+        #[serde(rename = "fspecByteSize")]
+        fspec_byte_size: Option<usize>,
+        /// `None` marks an unassigned FSPEC slot.
+        items: Vec<Option<NonSpare>>,
+    },
 }
 
 /// An entry of a group or an extended item.
