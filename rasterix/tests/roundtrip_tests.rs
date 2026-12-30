@@ -751,6 +751,73 @@ fn datablock_decode_length_too_small() {
     assert!(result.is_err());
 }
 
+#[test]
+fn datablock_longer_than_its_length_field_fails_to_encode() {
+    use multi_item_record::cat048::*;
+
+    // FSPEC + I010 = 3 bytes per record; LEN also counts its 3-byte header.
+    let block = |records: usize| {
+        let record = Record { item010: Some(Item010 { sac: 1, sic: 2 }), item020: None, item240: None };
+        DataBlock::with_records(vec![record; records])
+    };
+    let encode = |block: DataBlock| {
+        let mut buffer = Vec::new();
+        block.encode(&mut BitWriter::new(&mut buffer)).map(|()| buffer)
+    };
+
+    let largest = encode(block(21844)).unwrap();
+    assert_eq!((largest.len(), &largest[1..3]), (65535, &[0xFF, 0xFF][..]));
+    assert!(encode(block(21845)).is_err());
+}
+
+#[test]
+fn repetitive_longer_than_its_counter_fails_to_encode() {
+    use repetitive_basic::cat001::*;
+
+    // The counter is 5 bits wide, so it holds up to 31.
+    let encode = |count: usize| {
+        let item = Item070 { items: vec![Item070Element { azimuth: 1 }; count] };
+        item.encode(&mut BitWriter::new(&mut Vec::new()))
+    };
+    assert!(encode(31).is_ok());
+    assert!(encode(32).is_err());
+}
+
+#[test]
+fn record_with_an_unassigned_fspec_bit_fails_to_decode() {
+    use multi_item_record::cat048::*;
+
+    // I010 plus a bit the UAP leaves unassigned: the size of what it flags is
+    // unknown, so whatever follows cannot be decoded.
+    let decode = |fspec: u8| Record::decode(&mut BitReader::new(Cursor::new([fspec, 1, 2, 3])));
+    assert!(decode(0x80).is_ok());
+    assert!(decode(0x82).is_err());
+}
+
+#[test]
+fn compound_with_an_unassigned_fspec_bit_fails_to_decode() {
+    use ast_alignment::cat099::*;
+
+    // 0x40 is the <spare/> slot.
+    assert!(Item020::decode(&mut Cursor::new([0xC0, 0xAB, 0xCD])).is_err());
+}
+
+#[test]
+fn keyword_fields_and_unordered_tables_roundtrip() {
+    use identifiers::cat098::*;
+
+    for (bytes, item) in [
+        ([0xFF, 0x85], Item010 { r#type: Item010Type::End, r#ref: Item010Ref::Yes, self_: 5 }),
+        ([0x00, 0x00], Item010 { r#type: Item010Type::Start, r#ref: Item010Ref::No, self_: 0 }),
+        ([0x07, 0x00], Item010 { r#type: Item010Type::Unknown(7), r#ref: Item010Ref::No, self_: 0 }),
+    ] {
+        assert_eq!(Item010::decode(&mut BitReader::new(Cursor::new(bytes))).unwrap(), item);
+        let mut buffer = Vec::new();
+        item.encode(&mut BitWriter::new(&mut buffer)).unwrap();
+        assert_eq!(buffer, bytes);
+    }
+}
+
 // ============================================================================
 // Extended Item FX Termination
 // ============================================================================

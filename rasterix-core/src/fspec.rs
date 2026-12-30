@@ -1,5 +1,7 @@
 use std::{io::{self, Read, Write}};
 
+use crate::DecodeError;
+
 /// ASTERIX Field Specification (FSPEC) bitmap.
 ///
 /// An FSPEC is a variable-length sequence of bytes where each byte's LSB (the
@@ -74,6 +76,25 @@ impl Fspec {
             .unwrap_or(false)
     }
 
+    /// Checks that only assigned bits are set, given the assigned bits of each
+    /// byte. FX bits are ignored.
+    ///
+    /// The size of whatever an unassigned bit flags is unknown, so decoding
+    /// past it would read the following data out of place.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DecodeError::InvalidData`] if any other bit is set.
+    pub fn check_assigned(&self, assigned: &[u8]) -> Result<(), DecodeError> {
+        for (i, byte) in self.bytes.iter().enumerate() {
+            let allowed = assigned.get(i).copied().unwrap_or(0) | 0x01;
+            if byte & !allowed != 0 {
+                return Err(DecodeError::InvalidData("FSPEC flags an unassigned item"));
+            }
+        }
+        Ok(())
+    }
+
     /// Sets a bit in the FSPEC at the given byte and bit position.
     /// Also sets FX bits (bit 0) on all preceding bytes to indicate continuation.
     pub fn set(&mut self, byte: usize, bit: u8) {
@@ -101,6 +122,28 @@ mod tests {
         // Should have one byte, all zeros (no items present)
         assert_eq!(fspec.bytes.len(), 1);
         assert_eq!(fspec.bytes[0], 0x00);
+    }
+
+    #[test]
+    fn check_assigned_ignores_fx_bits() {
+        let mut fspec = Fspec::new();
+        fspec.set(0, 0);
+        fspec.set(1, 2);
+        assert!(fspec.check_assigned(&[0x80, 0x20]).is_ok());
+    }
+
+    #[test]
+    fn check_assigned_rejects_a_bit_outside_the_mask() {
+        let mut fspec = Fspec::new();
+        fspec.set(0, 1);
+        assert!(fspec.check_assigned(&[0x80]).is_err());
+    }
+
+    #[test]
+    fn check_assigned_rejects_a_bit_past_the_mask() {
+        let mut fspec = Fspec::new();
+        fspec.set(1, 0);
+        assert!(fspec.check_assigned(&[0x80]).is_err());
     }
 
     #[test]

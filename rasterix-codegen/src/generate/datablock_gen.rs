@@ -63,7 +63,8 @@ pub fn generate_datablock(category_id: u8) -> TokenStream {
                 }
 
                 // LEN = 1 (CAT) + 2 (LEN) + record bytes
-                let total_len: u16 = 3 + record_buf.len() as u16;
+                let total_len = u16::try_from(3 + record_buf.len())
+                    .map_err(|_| DecodeError::InvalidData("data block exceeds 65535 bytes"))?;
 
                 // Write CAT (1 byte)
                 writer.write_bits(#category_id as u64, 8)?;

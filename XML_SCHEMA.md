@@ -500,7 +500,7 @@ Each XML element maps to a specific Rust type:
 | `<repetitive>` | Struct with `items: Vec<Element>` |
 | `<explicit>` | Struct with fields, or `{ data: Vec<u8> }` when opaque |
 | `<field>` | `u8`, `u16`, `u32`, or `u64` (based on bits) |
-| `<enum>` | `enum Name { Variant = N, Unknown(uN) }` |
+| `<enum>` | `enum Name { Variant, Unknown(u8) }` |
 | `<epb>` | `Option<T>` wrapping the inner field |
 | `<spare>` | Not included in struct (handled during encode/decode) |
 

@@ -322,8 +322,8 @@ pub struct Item020 {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TargetType {
-    Psr = 1,
-    Ssr = 2,
+    Psr,
+    Ssr,
     Unknown(u8),
 }
 

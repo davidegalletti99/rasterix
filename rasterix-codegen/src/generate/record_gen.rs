@@ -2,7 +2,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use crate::transform::ir::IRCategory;
-use super::utils::{frn_to_fspec_position, item_field_name, item_struct_name, record_struct_name};
+use super::utils::{frn_to_fspec_position, fspec_mask, item_field_name, item_struct_name, record_struct_name};
 
 /// One item's place in the record: its field, its type, and the FSPEC bit that
 /// says whether it is present. Entries come in FRN order, which is also the
@@ -36,6 +36,7 @@ fn entries(category: &IRCategory) -> Vec<Entry> {
 pub fn generate_record(category: &IRCategory) -> TokenStream {
     let record_name = record_struct_name();
     let entries = entries(category);
+    let assigned = fspec_mask(category.items_by_frn().map(|(frn, _)| frn));
 
     let fields: Vec<_> = entries.iter().map(|entry| {
         let field_name = &entry.field_name;
@@ -96,6 +97,7 @@ pub fn generate_record(category: &IRCategory) -> TokenStream {
                 reader: &mut BitReader<R>,
             ) -> Result<Self, DecodeError> {
                 let fspec = Fspec::read(reader)?;
+                fspec.check_assigned(&[#(#assigned),*])?;
 
                 Ok(Self {
                     #(#decode_fields),*

@@ -231,13 +231,20 @@ fn repetitive_encode(
     let writes = encode_elements(elements);
 
     let encode_body = match counter_bits {
-        Some(counter_bits) => quote! {
-            // Write the repetition counter
-            writer.write_bits(self.items.len() as u64, #counter_bits)?;
-            for item in &self.items {
-                item.encode(writer)?;
+        Some(counter_bits) => {
+            let max = u64::MAX >> (64 - counter_bits);
+            quote! {
+                // Write the repetition counter
+                let count = self.items.len() as u64;
+                if count > #max {
+                    return Err(DecodeError::InvalidData("more repetitions than the counter can hold"));
+                }
+                writer.write_bits(count, #counter_bits)?;
+                for item in &self.items {
+                    item.encode(writer)?;
+                }
             }
-        },
+        }
         None => quote! {
             // FX-terminated: at least one repetition must be present, each
             // followed by an FX bit (1 = another repetition follows)

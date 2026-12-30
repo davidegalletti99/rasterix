@@ -56,10 +56,9 @@ pub fn collect_enums<'a>(name: &Ident, layout: &'a IRLayout) -> Vec<EnumDef<'a>>
 pub fn generate_enum(def: &EnumDef) -> TokenStream {
     let enum_name = &def.type_name;
 
-    let variants: Vec<_> = def.values.iter().map(|(name, value)| {
-        let vname = to_pascal_case(name);
-        quote! { #vname = #value }
-    }).collect();
+    // No discriminants: `Unknown` would implicitly take the last one plus one,
+    // which can clash with another value or overflow the u8.
+    let variants: Vec<_> = def.values.iter().map(|(name, _)| to_pascal_case(name)).collect();
 
     let from_u8_arms: Vec<_> = def.values.iter().map(|(name, value)| {
         let vname = to_pascal_case(name);
@@ -73,7 +72,6 @@ pub fn generate_enum(def: &EnumDef) -> TokenStream {
 
     quote! {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-        #[repr(u8)]
         pub enum #enum_name {
             #(#variants,)*
             Unknown(u8),
@@ -123,9 +121,9 @@ mod tests {
         let code = generate_enum(&def).to_string();
         assert_code_contains(&code, &[
             "pub enum Item010TargetType",
-            "Psr = 1u8",
-            "Ssr = 2u8",
-            "Combined = 3u8",
+            "1u8 => Self :: Psr",
+            "2u8 => Self :: Ssr",
+            "3u8 => Self :: Combined",
             "Unknown (u8)",
             "impl From < u8 > for Item010TargetType",
             "impl From < Item010TargetType > for u8",

@@ -29,6 +29,7 @@ fn main() {
         ("spare_bits", "spare_bits.xml"),
         ("bench_record", "bench_record.xml"),
         ("ast_alignment", "ast_alignment.xml"),
+        ("identifiers", "identifiers.xml"),
         ("cat048_json", "cat048-1.32.json"),
     ];
 

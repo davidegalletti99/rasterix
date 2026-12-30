@@ -95,8 +95,8 @@ fn generate_enum_code() {
 
     assert_code_contains(&code, &[
         "pub enum Item010TargetType",
-        "Psr = 1u8",
-        "Ssr = 2u8",
+        "1u8 => Self :: Psr",
+        "2u8 => Self :: Ssr",
         "Unknown (u8)",
         "impl From < u8 > for Item010TargetType",
     ]);

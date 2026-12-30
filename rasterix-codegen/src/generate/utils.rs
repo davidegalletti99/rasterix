@@ -60,7 +60,17 @@ fn pascal_case(name: &str) -> String {
         .collect()
 }
 
-/// Converts a name to snake_case for field names.
+/// Rust keywords a field can be named after with a raw identifier.
+const KEYWORDS: &[&str] = &[
+    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "do", "dyn",
+    "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl", "in", "let", "loop",
+    "macro", "match", "mod", "move", "mut", "override", "priv", "pub", "ref", "return", "static",
+    "struct", "trait", "true", "try", "type", "typeof", "unsafe", "unsized", "use", "virtual",
+    "where", "while", "yield",
+];
+
+/// Converts a name to snake_case for field names. A keyword becomes a raw
+/// identifier (`r#type`), or gets a trailing `_` if Rust forbids that (`self_`).
 ///
 /// # Examples
 ///
@@ -90,6 +100,10 @@ pub fn to_snake_case(name: &str) -> Ident {
     // An identifier cannot start with a digit (asterix-specs' I048/110/3DH).
     if snake.starts_with(|c: char| c.is_ascii_digit()) {
         format_ident!("_{}", snake)
+    } else if KEYWORDS.contains(&snake.as_str()) {
+        format_ident!("r#{}", snake)
+    } else if matches!(snake.as_str(), "self" | "super" | "crate") {
+        format_ident!("{}_", snake)
     } else {
         format_ident!("{}", snake)
     }
@@ -176,6 +190,20 @@ pub fn frn_to_fspec_position(frn: usize) -> (usize, u8) {
     let byte = zero / 7;
     let bit  = zero % 7;
     (byte, bit as u8)
+}
+
+/// The assigned bits of an FSPEC, byte by byte, for `Fspec::check_assigned`.
+/// `frns` are the 1-indexed positions that hold an item.
+pub fn fspec_mask(frns: impl IntoIterator<Item = usize>) -> Vec<u8> {
+    let mut mask = Vec::new();
+    for frn in frns {
+        let (byte, bit) = frn_to_fspec_position(frn);
+        if mask.len() <= byte {
+            mask.resize(byte + 1, 0);
+        }
+        mask[byte] |= 0x80 >> bit;
+    }
+    mask
 }
 
 // ── Struct fields ─────────────────────────────────────────────────────────
@@ -276,6 +304,13 @@ mod tests {
     }
 
     #[test]
+    fn fspec_mask_has_one_bit_per_assigned_frn() {
+        assert_eq!(fspec_mask([1, 3, 8]), [0xA0, 0x80]);
+        // A byte with nothing assigned still takes its place.
+        assert_eq!(fspec_mask([15]), [0, 0, 0x80]);
+    }
+
+    #[test]
     fn test_to_pascal_case() {
         assert_eq!(to_pascal_case("test"), format_ident!("Test"));
         assert_eq!(to_pascal_case("field_name"), format_ident!("FieldName"));
@@ -290,6 +325,11 @@ mod tests {
         assert_eq!(to_snake_case("SSR"), format_ident!("ssr"));
         // asterix-specs names can start with a digit (I048/110/3DH).
         assert_eq!(to_snake_case("3DH"), format_ident!("_3dh"));
+        // Keywords are escaped (I025/140/TYPE and REF)...
+        assert_eq!(to_snake_case("TYPE").to_string(), "r#type");
+        assert_eq!(to_snake_case("ref").to_string(), "r#ref");
+        // ...except the few that Rust does not allow as raw identifiers.
+        assert_eq!(to_snake_case("self").to_string(), "self_");
     }
 
     #[test]

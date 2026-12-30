@@ -7,7 +7,7 @@ use super::{
     encode_gen::generate_encode,
     enum_gen::{collect_enums, generate_enum},
     struct_gen::generate_structs,
-    utils::{frn_to_fspec_position, sub_field_name, sub_struct_name},
+    utils::{frn_to_fspec_position, fspec_mask, sub_field_name, sub_struct_name},
 };
 
 /// Generates all code for a single ASTERIX item: its enums, structs and codec.
@@ -30,6 +30,7 @@ pub fn generate_item(name: &Ident, layout: &IRLayout) -> TokenStream {
 /// Each sub-item is a complete item in its own right, so it is generated the
 /// same way; only the container differs.
 fn generate_compound_item(name: &Ident, sub_items: &[IRSubItem]) -> TokenStream {
+    let assigned = fspec_mask(sub_items.iter().map(|sub| sub.index));
     let mut sub_code = Vec::new();
     let mut main_fields = Vec::new();
     let mut field_names = Vec::new();
@@ -82,6 +83,7 @@ fn generate_compound_item(name: &Ident, sub_items: &[IRSubItem]) -> TokenStream 
                 reader: &mut R,
             ) -> Result<Self, DecodeError> {
                 let fspec = Fspec::read(reader)?;
+                fspec.check_assigned(&[#(#assigned),*])?;
                 let mut reader = BitReader::new(reader);
                 #(#sub_decodes)*
                 Ok(Self { #(#field_names),* })

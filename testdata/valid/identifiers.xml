@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE category SYSTEM "../../rasterix.dtd">
+<!-- Names and tables that are awkward to spell in Rust: field names that are
+     keywords, tables listed in descending order and tables ending at 255. -->
+<category id="98">
+    <item id="010">
+        <fixed bytes="2">
+            <enum name="type" bits="8">
+                <value name="start" value="0"/>
+                <value name="end" value="255"/>
+            </enum>
+            <enum name="ref" bits="1">
+                <value name="yes" value="1"/>
+                <value name="no" value="0"/>
+            </enum>
+            <field name="self" bits="7"/>
+        </fixed>
+    </item>
+    <uap>
+        <entry item="010"/>
+    </uap>
+</category>
