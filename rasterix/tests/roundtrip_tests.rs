@@ -879,6 +879,22 @@ fn extended_continuing_past_its_last_part_fails_to_decode() {
 }
 
 #[test]
+fn extended_with_a_missing_middle_part_fails_to_encode() {
+    use extended_multi_part::cat048::*;
+
+    // Parts are chained by FX bits, so part 2 cannot be flagged without part 1.
+    let encode = |part1, part2| {
+        let item = Item020 { part0: Item020Part0 { a: 0, b: 0 }, part1, part2 };
+        let mut buffer = Vec::new();
+        item.encode(&mut BitWriter::new(&mut buffer)).map(|()| buffer)
+    };
+    let (part1, part2) = (Item020Part1 { c: 1 }, Item020Part2 { d: 31 });
+
+    assert_eq!(encode(Some(part1), Some(part2.clone())).unwrap(), [0x01, 0x09, 0xF8]);
+    assert!(encode(None, Some(part2)).is_err());
+}
+
+#[test]
 fn roundtrip_extended_first_part_only() {
     use bench_record::cat062::*;
 

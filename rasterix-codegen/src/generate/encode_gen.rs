@@ -159,6 +159,18 @@ fn extended_encode(name: &Ident, part_groups: &[IRPartGroup]) -> TokenStream {
     let mut encode_body = Vec::new();
     let total_parts = part_groups.len();
 
+    // A part is reachable only through the FX bit of the one before it, so an
+    // optional part cannot be present after a missing one.
+    let gap_checks = part_groups.iter().skip(1).zip(part_groups.iter().skip(2)).map(|(part, next)| {
+        let part = part_field_name(part.index);
+        let next = part_field_name(next.index);
+        quote! {
+            if self.#part.is_none() && self.#next.is_some() {
+                return Err(DecodeError::InvalidData("extended item is missing a part before its last one"));
+            }
+        }
+    });
+
     for (i, group) in part_groups.iter().enumerate() {
         let part_name = part_struct_name(name, group.index);
         let field_name = part_field_name(group.index);
@@ -211,6 +223,7 @@ fn extended_encode(name: &Ident, part_groups: &[IRPartGroup]) -> TokenStream {
                 &self,
                 writer: &mut BitWriter<W>,
             ) -> Result<(), DecodeError> {
+                #(#gap_checks)*
                 #(#encode_body)*
                 Ok(())
             }
